@@ -44,10 +44,10 @@ jobs:
       - name: Verify repository
         run: vp run verify
 
-      - uses: putdotio/.github/.github/actions/links@ee50827ef66cf4e3e6736703b3eb1300e0525336 # v2.3.4
+      - uses: putdotio/.github/.github/actions/links@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5
 
       - if: ${{ !cancelled() }}
-        uses: putdotio/.github/.github/actions/scan@ee50827ef66cf4e3e6736703b3eb1300e0525336 # v2.3.4
+        uses: putdotio/.github/.github/actions/scan@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5
 
   compatibility:
     if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
@@ -136,6 +136,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: putdotio/.github/.github/workflows/frontend-release-npm.yml@ee50827ef66cf4e3e6736703b3eb1300e0525336 # v2.3.4
+    uses: putdotio/.github/.github/workflows/frontend-release-npm.yml@5f34c3a75a452ff6e72662483d657b50c3f8bc3a # v2.3.5
     secrets:
       PUTIO_CI_APP_PRIVATE_KEY: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}

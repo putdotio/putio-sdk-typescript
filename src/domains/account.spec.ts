@@ -35,6 +35,7 @@ const accountSettings = {
   locale: "en",
   login_mails_enabled: true,
   next_episode: true,
+  played_threshold_percent: 90,
   product_analytics_enabled: true,
   pushover_token: null,
   show_optimistic_usage: false,
@@ -244,17 +245,20 @@ describe("account domain", () => {
       expect(settings.locale).toBe("en");
       expect(settings.diagnostics_enabled).toBe(false);
       expect(settings.product_analytics_enabled).toBe(true);
+      expect(settings.played_threshold_percent).toBe(90);
       expect(settings).not.toHaveProperty("support_widget_enabled");
 
       const result = yield* provideSdk(
         saveAccountSettings({
           diagnostics_enabled: false,
+          played_threshold_percent: 0,
           username: "sdk-user",
         }),
         (request) => {
           expect(request.url).toBe("https://api.put.io/v2/account/settings");
           expect(getJsonBody(request)).toEqual({
             diagnostics_enabled: false,
+            played_threshold_percent: 0,
             username: "sdk-user",
           });
 
@@ -374,6 +378,10 @@ describe("account domain", () => {
         ),
       );
 
+      const invalidPlayedThresholds = yield* Effect.forEach([-1, 101, 90.5], (value) =>
+        Effect.exit(provideSdk(saveAccountSettings({ played_threshold_percent: value }), handler)),
+      );
+
       const unknownSetting = expectFailure(
         yield* Effect.exit(
           provideSdk(
@@ -429,6 +437,11 @@ describe("account domain", () => {
       });
       expect(JSON.stringify(invalidSensitiveSettings)).not.toContain(sensitiveSettings);
       expect(invalidSubtitleCount).toBeInstanceOf(PutioValidationError);
+      expect(invalidPlayedThresholds.map((exit) => expectFailure(exit))).toEqual([
+        expect.any(PutioValidationError),
+        expect.any(PutioValidationError),
+        expect.any(PutioValidationError),
+      ]);
       expect(unknownSetting).toBeInstanceOf(PutioValidationError);
       expect(incompleteClearOptions).toBeInstanceOf(PutioValidationError);
       expect(invalidPassword).toBeInstanceOf(PutioValidationError);

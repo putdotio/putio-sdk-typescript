@@ -22,6 +22,29 @@ describe("account live", () => {
     await clients.oauthClient.account.getSettings();
   });
 
+  test("played threshold mutation is reversible", async () => {
+    const before = await clients.authClient.account.getSettings();
+    const nextThreshold = before.played_threshold_percent === 95 ? 80 : 95;
+
+    try {
+      await clients.authClient.account.saveSettings({
+        played_threshold_percent: nextThreshold,
+      });
+
+      const changed = await clients.authClient.account.getSettings();
+      expect(changed.played_threshold_percent).toBe(nextThreshold);
+    } finally {
+      await clients.authClient.account
+        .saveSettings({
+          played_threshold_percent: before.played_threshold_percent,
+        })
+        .catch(() => undefined);
+
+      const restored = await clients.authClient.account.getSettings();
+      expect(restored.played_threshold_percent).toBe(before.played_threshold_percent);
+    }
+  });
+
   test("supported subtitle languages expose stable code and name fields", async () => {
     const languages = await clients.oauthClient.account.listSubtitleLanguages();
 

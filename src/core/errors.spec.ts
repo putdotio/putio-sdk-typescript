@@ -415,7 +415,7 @@ describe("sdk core errors", () => {
     }),
   );
 
-  it.effect("runs each operation in a span named after its domain and operation", () =>
+  it.effect("names the operation span after its error spec domain and operation", () =>
     Effect.gen(function* () {
       const spec = definePutioOperationErrorSpec({
         domain: "files",

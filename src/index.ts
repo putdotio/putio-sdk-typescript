@@ -33,7 +33,6 @@ import {
   buildPutioUrl as internalBuildPutioUrl,
   encodePathSegment as internalEncodePathSegment,
   normalizePutioSdkOptions as internalNormalizePutioSdkOptions,
-  OkResponseSchema as internalOkResponseSchema,
   requestArrayBuffer as internalRequestArrayBuffer,
   requestJson as internalRequestJson,
   requestText as internalRequestText,
@@ -45,8 +44,6 @@ import {
 import type {
   PutioAuth as internalPutioAuth,
   PutioPathSegment as internalPutioPathSegment,
-  PutioQuery as internalPutioQuery,
-  PutioQueryValue as internalPutioQueryValue,
 } from "./core/http.js";
 
 export * from "./core/client.js";
@@ -98,6 +95,7 @@ export type {
 export {
   makePutioFetchClient,
   makePutioFetchLayer,
+  OkResponseSchema,
   PutioHttpClient,
   PutioSdkConfig,
   putioSdkLayer,
@@ -108,6 +106,8 @@ export type {
   PutioHttpClientService,
   PutioHttpRequest,
   PutioHttpResponse,
+  PutioQuery,
+  PutioQueryValue,
   PutioSdkContext,
   PutioSdkOptions,
   PutioSdkResolvedConfig,
@@ -184,9 +184,6 @@ export const mapValidationError = internalMapValidationError;
 export const normalizePutioSdkOptions = internalNormalizePutioSdkOptions;
 
 /** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
-export const OkResponseSchema = internalOkResponseSchema;
-
-/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
 export const parseErrorBody = internalParseErrorBody;
 
 /** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
@@ -224,9 +221,3 @@ export type PutioAuth = internalPutioAuth;
 
 /** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
 export type PutioPathSegment = internalPutioPathSegment;
-
-/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
-export type PutioQuery = internalPutioQuery;
-
-/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
-export type PutioQueryValue = internalPutioQueryValue;

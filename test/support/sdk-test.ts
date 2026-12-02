@@ -61,8 +61,16 @@ const toMockRequest = (input: RequestInfo | URL, init: RequestInit = {}): PutioH
   return init.body === undefined || init.body === null ? request : { ...request, body: init.body };
 };
 
-const mockFetchLayer = (handler: MockRequestHandler) =>
-  makePutioFetchLayer((input, init) => Promise.resolve(handler(toMockRequest(input, init))));
+const mockFetchLayer = (handler: MockRequestHandler, handlerErrors: Array<unknown> = []) =>
+  makePutioFetchLayer((input, init) => {
+    try {
+      return Promise.resolve(handler(toMockRequest(input, init)));
+    } catch (error) {
+      handlerErrors.push(error);
+
+      return Promise.reject(error);
+    }
+  });
 
 export const provideMockTransport =
   (handler: MockRequestHandler) =>
@@ -73,7 +81,16 @@ export const provideSdk = <A, E>(
   effect: Effect.Effect<A, E, PutioSdkContext>,
   handler: MockRequestHandler,
   config: PutioSdkOptions = {},
-) => effect.pipe(Effect.provide(Layer.merge(putioSdkLayer(config), mockFetchLayer(handler))));
+): Effect.Effect<A, E> =>
+  Effect.suspend(() => {
+    const handlerErrors: Array<unknown> = [];
+
+    return effect.pipe(
+      Effect.provide(Layer.merge(putioSdkLayer(config), mockFetchLayer(handler, handlerErrors))),
+      Effect.exit,
+      Effect.flatMap((exit) => (handlerErrors.length > 0 ? Effect.die(handlerErrors[0]) : exit)),
+    );
+  });
 
 export const provideConfig = <A, E>(
   effect: Effect.Effect<A, E, PutioSdkConfig>,

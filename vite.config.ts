@@ -45,7 +45,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["test/support/**"],
+        files: ["test/support/sdk-test.ts"],
         rules: {
           "anti-slop-effect/no-service-constructor-imports": "off",
         },

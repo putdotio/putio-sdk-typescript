@@ -13,17 +13,106 @@ declare global {
   interface Disposable {
     [Symbol.dispose](): void;
   }
-
-  var SchemaErrorTypeId: symbol;
 }
+
+import {
+  decodePutioErrorEnvelope as internalDecodePutioErrorEnvelope,
+  fallbackPutioErrorEnvelope as internalFallbackPutioErrorEnvelope,
+  mapConfigurationError as internalMapConfigurationError,
+  mapContractError as internalMapContractError,
+  mapTransportError as internalMapTransportError,
+  mapValidationError as internalMapValidationError,
+  parseErrorBody as internalParseErrorBody,
+  PutioErrorEnvelopeSchema as internalPutioErrorEnvelopeSchema,
+  responseRateLimitHeaders as internalResponseRateLimitHeaders,
+  toPutioResponseError as internalToPutioResponseError,
+  withOperationErrors as internalWithOperationErrors,
+} from "./core/errors.js";
+
+import {
+  buildPutioUrl as internalBuildPutioUrl,
+  encodePathSegment as internalEncodePathSegment,
+  normalizePutioSdkOptions as internalNormalizePutioSdkOptions,
+  requestArrayBuffer as internalRequestArrayBuffer,
+  requestJson as internalRequestJson,
+  requestText as internalRequestText,
+  requestVoid as internalRequestVoid,
+  selectJsonField as internalSelectJsonField,
+  selectJsonFields as internalSelectJsonFields,
+} from "./core/http.js";
+
+import type {
+  PutioAuth as internalPutioAuth,
+  PutioPathSegment as internalPutioPathSegment,
+} from "./core/http.js";
 
 export * from "./core/client.js";
 
 export * from "./core/defaults.js";
 
-export * from "./core/errors.js";
+export {
+  definePutioOperationErrorSpec,
+  isPutioApiError,
+  isPutioAuthError,
+  isPutioConfigurationError,
+  isPutioContractError,
+  isPutioErrorEnvelope,
+  isPutioOperationError,
+  isPutioRateLimitError,
+  isPutioTransportError,
+  isPutioValidationError,
+  PutioApiError,
+  PutioAuthError,
+  PutioConfigurationError,
+  PutioContractError,
+  PutioOperationError,
+  PutioRateLimitError,
+  PutioTransportError,
+  PutioValidationError,
+} from "./core/errors.js";
 
-export * from "./core/http.js";
+export type {
+  AnyPutioOperationError,
+  PutioApiErrorValue,
+  PutioAuthErrorValue,
+  PutioConfigurationErrorValue,
+  PutioContractErrorValue,
+  PutioErrorEnvelope,
+  PutioKnownErrorContract,
+  PutioKnownOperationErrorContract,
+  PutioOperationErrorFromSpec,
+  PutioOperationErrorSpec,
+  PutioOperationErrorValue,
+  PutioOperationFailure,
+  PutioRateLimitErrorValue,
+  PutioSdkError,
+  PutioTransportErrorValue,
+  PutioTypedErrorEnvelope,
+  PutioUnhandledSdkError,
+  PutioValidationErrorValue,
+} from "./core/errors.js";
+
+export {
+  makePutioFetchClient,
+  makePutioFetchLayer,
+  OkResponseSchema,
+  PutioHttpClient,
+  PutioSdkConfig,
+  putioSdkLayer,
+  putioSdkLiveLayer,
+} from "./core/http.js";
+
+export type {
+  PutioHttpClientService,
+  PutioHttpRequest,
+  PutioHttpResponse,
+  PutioQuery,
+  PutioQueryValue,
+  PutioSdkContext,
+  PutioSdkOptions,
+  PutioSdkResolvedConfig,
+  PutioSecret,
+} from "./core/http.js";
 
 export * from "./domains/account.js";
 
@@ -66,3 +155,69 @@ export * from "./domains/transfers.js";
 export * from "./domains/tunnel.js";
 
 export * from "./domains/zips.js";
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const buildPutioUrl = internalBuildPutioUrl;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const decodePutioErrorEnvelope = internalDecodePutioErrorEnvelope;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const encodePathSegment = internalEncodePathSegment;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const fallbackPutioErrorEnvelope = internalFallbackPutioErrorEnvelope;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const mapConfigurationError = internalMapConfigurationError;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const mapContractError = internalMapContractError;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const mapTransportError = internalMapTransportError;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const mapValidationError = internalMapValidationError;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const normalizePutioSdkOptions = internalNormalizePutioSdkOptions;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const parseErrorBody = internalParseErrorBody;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const PutioErrorEnvelopeSchema = internalPutioErrorEnvelopeSchema;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const requestArrayBuffer = internalRequestArrayBuffer;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const requestJson = internalRequestJson;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const requestText = internalRequestText;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const requestVoid = internalRequestVoid;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const responseRateLimitHeaders = internalResponseRateLimitHeaders;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const selectJsonField = internalSelectJsonField;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const selectJsonFields = internalSelectJsonFields;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const toPutioResponseError = internalToPutioResponseError;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export const withOperationErrors = internalWithOperationErrors;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export type PutioAuth = internalPutioAuth;
+
+/** @deprecated Internal SDK helper. It leaves the public API in the next major release. */
+export type PutioPathSegment = internalPutioPathSegment;

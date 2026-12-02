@@ -483,5 +483,8 @@ export const withOperationErrors: {
           status: error.status,
         });
       }),
+      Effect.withSpan(`putio.${spec.domain}.${spec.operation}`, {
+        attributes: { "putio.domain": spec.domain, "putio.operation": spec.operation },
+      }),
     ),
 );

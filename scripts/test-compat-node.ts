@@ -25,6 +25,7 @@ const main = async () => {
       type: "module",
       scripts: {
         check: "tsc --noEmit",
+        "check:esnext": "tsc --noEmit --project tsconfig.esnext.json",
         build: "tsc --project tsconfig.build.json",
         runtime: "node dist/index.js",
       },
@@ -50,6 +51,13 @@ const main = async () => {
         noEmit: true,
       },
       include: ["src"],
+    });
+    await writeJson(join(context.workspace, "tsconfig.esnext.json"), {
+      extends: "./tsconfig.json",
+      compilerOptions: {
+        target: "ESNext",
+        lib: ["ESNext", "DOM", "DOM.Iterable"],
+      },
     });
     await writeJson(join(context.workspace, "tsconfig.build.json"), {
       extends: "./tsconfig.json",
@@ -316,6 +324,7 @@ console.log(
       cwd: context.workspace,
     });
     await run("npm", ["run", "check"], { cwd: context.workspace });
+    await run("npm", ["run", "check:esnext"], { cwd: context.workspace });
     await run("npm", ["run", "build"], { cwd: context.workspace });
     await run("npm", ["run", "runtime"], { cwd: context.workspace });
   } finally {

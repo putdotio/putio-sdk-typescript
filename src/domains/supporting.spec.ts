@@ -3,14 +3,9 @@ import { Cause, Effect, Exit, Schema, SchemaIssue, SchemaParser } from "effect";
 import { runInNewContext } from "node:vm";
 import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
-import * as configDomain from "./config.js";
-import * as downloadLinks from "./download-links.js";
-import * as events from "./events.js";
-import * as family from "./family.js";
-import * as friendInvites from "./friend-invites.js";
-import * as friends from "./friends.js";
-import * as ifttt from "./ifttt.js";
-import * as tunnel from "./tunnel.js";
+import { PutioHttpClient, putioSdkLayer } from "../core/http.js";
+import type { PutioSdkContext, PutioSdkOptions } from "../core/http.js";
+
 import {
   arrayBufferResponse,
   expectFailure,
@@ -19,18 +14,61 @@ import {
   jsonResponse,
   provideSdk,
 } from "../../test/support/sdk-test.js";
+import {
+  JsonObjectSchema,
+  JsonValueSchema,
+  deleteConfigKey,
+  getConfigKey,
+  getConfigKeyWith,
+  readConfig,
+  readConfigWith,
+  setConfigKey,
+  writeConfig,
+} from "./config.js";
+import type { PutioJsonObject, PutioJsonValue } from "./config.js";
+import { createDownloadLinks, getDownloadLinks } from "./download-links.js";
+import type { DownloadLinksCreateInput } from "./download-links.js";
+import { clearEvents, deleteEvent, getEventTorrent, listEvents } from "./events.js";
+import {
+  createFamilyInvite,
+  joinFamily,
+  listFamilyInvites,
+  listFamilyMembers,
+  removeFamilyMember,
+} from "./family.js";
+import { createFriendInvite, listFriendInvites } from "./friend-invites.js";
+import {
+  approveFriendRequest,
+  countWaitingRequests,
+  denyFriendRequest,
+  getFriendSharedFolder,
+  listFriends,
+  listSentRequests,
+  listWaitingRequests,
+  removeFriend,
+  searchFriends,
+  sendFriendRequest,
+} from "./friends.js";
+import { getIftttStatus, sendIftttEvent } from "./ifttt.js";
+import { listTunnelRoutes } from "./tunnel.js";
 
-const inMemoryJsonResponse = <Body>(body: Body): Response => {
-  const response = new Response(null, {
-    headers: { "content-type": "application/json" },
-  });
-
-  Object.defineProperty(response, "json", {
-    value: async () => body,
-  });
-
-  return response;
-};
+const provideInMemoryJson = <A, E>(
+  effect: Effect.Effect<A, E, PutioSdkContext>,
+  body: () => object,
+  config: PutioSdkOptions = {},
+) =>
+  effect.pipe(
+    Effect.provideService(PutioHttpClient, {
+      execute: () =>
+        Effect.sync(() => ({
+          arrayBuffer: Effect.succeed(new ArrayBuffer(0)),
+          headers: new Headers({ "content-type": "application/json" }),
+          json: Effect.succeed(body()),
+          status: 200,
+        })),
+    }),
+    Effect.provide(putioSdkLayer(config)),
+  );
 
 type CyclicValue = {
   self?: CyclicValue;
@@ -57,13 +95,13 @@ const sharedFile = {
   updated_at: "2026-03-17T00:00:00Z",
 };
 
-const decodeJsonValue = Schema.decodeUnknownSync(configDomain.JsonValueSchema);
+const decodeJsonValue = Schema.decodeUnknownSync(JsonValueSchema);
 
-const decodeJsonObject = Schema.decodeUnknownSync(configDomain.JsonObjectSchema);
+const decodeJsonObject = Schema.decodeUnknownSync(JsonObjectSchema);
 
 describe("supporting domain boundaries", () => {
   it("requires a selector in download-link selections", () => {
-    type Input = downloadLinks.DownloadLinksCreateInput;
+    type Input = DownloadLinksCreateInput;
 
     expectTypeOf<{ readonly cursor: string }>().toExtend<Input>();
     expectTypeOf<{ readonly ids: ReadonlyArray<number> }>().toExtend<Input>();
@@ -73,7 +111,7 @@ describe("supporting domain boundaries", () => {
     }>().toExtend<Input>();
     expectTypeOf<Record<never, never>>().not.toExtend<Input>();
     expectTypeOf<{ readonly excludeIds: ReadonlyArray<number> }>().not.toExtend<Input>();
-    expectTypeOf(downloadLinks.createDownloadLinks).parameters.toEqualTypeOf<[input: Input]>();
+    expectTypeOf(createDownloadLinks).parameters.toEqualTypeOf<[input: Input]>();
   });
 
   it.effect("covers config reads and writes", () =>
@@ -92,7 +130,7 @@ describe("supporting domain boundaries", () => {
       const cyclicValue: CyclicValue = {};
       cyclicValue.self = cyclicValue;
       expect(() => decodeJsonValue(cyclicValue)).toThrow("Expected a JSON-compatible value");
-      const sparseValue: Array<configDomain.PutioJsonValue> = [];
+      const sparseValue: Array<PutioJsonValue> = [];
       sparseValue.length = 1;
       expect(() => decodeJsonValue(sparseValue)).toThrow("Expected a JSON-compatible value");
       let lengthReads = 0;
@@ -113,7 +151,7 @@ describe("supporting domain boundaries", () => {
       expect(() => decodeJsonValue(customPrototypeArray)).toThrow(
         "Expected a JSON-compatible value",
       );
-      const forgedArrayPrototype: Record<string, configDomain.PutioJsonValue> = Object.create(null);
+      const forgedArrayPrototype: Record<string, PutioJsonValue> = Object.create(null);
       Object.defineProperty(forgedArrayPrototype, "constructor", { value: Array });
       const forgedPrototypeArray = ["sdk"];
       Object.setPrototypeOf(forgedPrototypeArray, forgedArrayPrototype);
@@ -126,7 +164,7 @@ describe("supporting domain boundaries", () => {
       const crossRealmArray: unknown = runInNewContext(`["sdk", 1, false]`);
       expect(decodeJsonValue(crossRealmArray)).toEqual(["sdk", 1, false]);
       let getterCalls = 0;
-      const accessorValue: configDomain.PutioJsonObject = {};
+      const accessorValue: PutioJsonObject = {};
       Object.defineProperty(accessorValue, "count", {
         enumerable: true,
         get: () => {
@@ -136,27 +174,23 @@ describe("supporting domain boundaries", () => {
         },
       });
 
-      const accessorExit = yield* Effect.exit(
-        Schema.decodeEffect(configDomain.JsonObjectSchema)(accessorValue),
-      );
+      const accessorExit = yield* Effect.exit(Schema.decodeEffect(JsonObjectSchema)(accessorValue));
 
       expect(accessorExit._tag).toBe("Failure");
       expect(getterCalls).toBe(0);
       const crossRealmConfig: unknown = runInNewContext(`({ locale: "en" })`);
       expect(decodeJsonObject(crossRealmConfig)).toEqual({ locale: "en" });
-      const customPrototype: Record<string, configDomain.PutioJsonValue> = Object.create(null);
+      const customPrototype: Record<string, PutioJsonValue> = Object.create(null);
       customPrototype.inherited = true;
 
-      const customPrototypeConfig: Record<string, configDomain.PutioJsonValue> =
-        Object.create(customPrototype);
+      const customPrototypeConfig: Record<string, PutioJsonValue> = Object.create(customPrototype);
 
       customPrototypeConfig.locale = "en";
       expect(() => decodeJsonObject(customPrototypeConfig)).toThrow("Expected a JSON object");
-      const forgedPrototype: Record<string, configDomain.PutioJsonValue> = Object.create(null);
+      const forgedPrototype: Record<string, PutioJsonValue> = Object.create(null);
       Object.defineProperty(forgedPrototype, "constructor", { value: Object });
 
-      const forgedPrototypeConfig: Record<string, configDomain.PutioJsonValue> =
-        Object.create(forgedPrototype);
+      const forgedPrototypeConfig: Record<string, PutioJsonValue> = Object.create(forgedPrototype);
 
       forgedPrototypeConfig.locale = "en";
       expect(() => decodeJsonObject(forgedPrototypeConfig)).toThrow("Expected a JSON object");
@@ -164,7 +198,7 @@ describe("supporting domain boundaries", () => {
 
       const reportedInput = ["not-an-object"];
 
-      const reportedExit = SchemaParser.decodeUnknownExit(configDomain.JsonObjectSchema, {
+      const reportedExit = SchemaParser.decodeUnknownExit(JsonObjectSchema, {
         reportInput: true,
       })(reportedInput);
 
@@ -186,9 +220,9 @@ describe("supporting domain boundaries", () => {
         theme: "dark",
       };
 
-      const configResponse = inMemoryJsonResponse({ config: responseConfig, status: "OK" });
+      const configResponse = { config: responseConfig, status: "OK" };
 
-      const decodedConfig = yield* provideSdk(configDomain.readConfig(), () => configResponse, {
+      const decodedConfig = yield* provideInMemoryJson(readConfig(), () => configResponse, {
         accessToken: "token-123",
       });
 
@@ -202,7 +236,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          configDomain.readConfigWith(configDomain.JsonObjectSchema),
+          readConfigWith(JsonObjectSchema),
           () =>
             jsonResponse({
               config: {
@@ -214,7 +248,7 @@ describe("supporting domain boundaries", () => {
         ),
       ).toEqual({ locale: "en" });
 
-      const configInput: configDomain.PutioJsonObject = { locale: "en" };
+      const configInput: PutioJsonObject = { locale: "en" };
       let descriptorWalks = 0;
 
       const trackedConfig = new Proxy(configInput, {
@@ -227,7 +261,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          configDomain.writeConfig(trackedConfig),
+          writeConfig(trackedConfig),
           (request) => {
             Object.defineProperty(configInput, "locale", { value: "tr" });
             expect(getJsonBody(request)).toEqual({
@@ -245,7 +279,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          configDomain.getConfigKey("theme"),
+          getConfigKey("theme"),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/config/theme");
 
@@ -256,10 +290,10 @@ describe("supporting domain boundaries", () => {
       ).toBe("dark");
 
       const responseValue = { enabled: true };
-      const valueResponse = inMemoryJsonResponse({ status: "OK", value: responseValue });
+      const valueResponse = { status: "OK", value: responseValue };
 
-      const decodedValue = yield* provideSdk(
-        configDomain.getConfigKey("feature"),
+      const decodedValue = yield* provideInMemoryJson(
+        getConfigKey("feature"),
         () => valueResponse,
         { accessToken: "token-123" },
       );
@@ -268,9 +302,9 @@ describe("supporting domain boundaries", () => {
 
       const responseArray = ["sdk", 1, false, null];
 
-      const decodedArray = yield* provideSdk(
-        configDomain.getConfigKey("array"),
-        () => inMemoryJsonResponse({ status: "OK", value: responseArray }),
+      const decodedArray = yield* provideInMemoryJson(
+        getConfigKey("array"),
+        () => ({ status: "OK", value: responseArray }),
         { accessToken: "token-123" },
       );
 
@@ -278,7 +312,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          configDomain.getConfigKey("../account/info"),
+          getConfigKey("../account/info"),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/config/..%2Faccount%2Finfo");
 
@@ -290,7 +324,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          configDomain.getConfigKey("https://evil.test/path"),
+          getConfigKey("https://evil.test/path"),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/config/https%3A%2F%2Fevil.test%2Fpath");
 
@@ -302,7 +336,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          configDomain.getConfigKeyWith("autoplay", configDomain.JsonValueSchema),
+          getConfigKeyWith("autoplay", JsonValueSchema),
           () => jsonResponse({ status: "OK", value: true }),
           { accessToken: "token-123" },
         ),
@@ -310,7 +344,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          configDomain.setConfigKey("theme", "light"),
+          setConfigKey("theme", "light"),
           (request) => {
             expect(getJsonBody(request)).toEqual({
               value: "light",
@@ -323,11 +357,9 @@ describe("supporting domain boundaries", () => {
       ).toEqual({ status: "OK" });
 
       expect(
-        yield* provideSdk(
-          configDomain.deleteConfigKey("theme"),
-          () => jsonResponse({ status: "OK" }),
-          { accessToken: "token-123" },
-        ),
+        yield* provideSdk(deleteConfigKey("theme"), () => jsonResponse({ status: "OK" }), {
+          accessToken: "token-123",
+        }),
       ).toEqual({ status: "OK" });
 
       let requestCount = 0;
@@ -339,50 +371,41 @@ describe("supporting domain boundaries", () => {
       };
 
       const invalidConfig = expectFailure(
-        yield* Effect.exit(
-          provideSdk(configDomain.writeConfig({ count: Number.NaN }), invalidHandler),
-        ),
+        yield* Effect.exit(provideSdk(writeConfig({ count: Number.NaN }), invalidHandler)),
       );
 
       const cyclicConfig = expectFailure(
-        yield* Effect.exit(provideSdk(configDomain.writeConfig(cyclicValue), invalidHandler)),
+        yield* Effect.exit(provideSdk(writeConfig(cyclicValue), invalidHandler)),
       );
 
-      const revokedConfig = Proxy.revocable<configDomain.PutioJsonObject>({}, {});
+      const revokedConfig = Proxy.revocable<PutioJsonObject>({}, {});
       revokedConfig.revoke();
 
       const revokedConfigFailure = expectFailure(
-        yield* Effect.exit(
-          provideSdk(configDomain.writeConfig(revokedConfig.proxy), invalidHandler),
-        ),
+        yield* Effect.exit(provideSdk(writeConfig(revokedConfig.proxy), invalidHandler)),
       );
 
       const emptyGetKey = expectFailure(
-        yield* Effect.exit(provideSdk(configDomain.getConfigKey(""), invalidHandler)),
+        yield* Effect.exit(provideSdk(getConfigKey(""), invalidHandler)),
       );
 
       const dotGetKey = expectFailure(
-        yield* Effect.exit(provideSdk(configDomain.getConfigKey(".."), invalidHandler)),
+        yield* Effect.exit(provideSdk(getConfigKey(".."), invalidHandler)),
       );
 
       const malformedGetKey = expectFailure(
-        yield* Effect.exit(provideSdk(configDomain.getConfigKey("\uD800"), invalidHandler)),
+        yield* Effect.exit(provideSdk(getConfigKey("\uD800"), invalidHandler)),
       );
 
       const emptyTypedGetKey = expectFailure(
-        yield* Effect.exit(
-          provideSdk(
-            configDomain.getConfigKeyWith("", configDomain.JsonValueSchema),
-            invalidHandler,
-          ),
-        ),
+        yield* Effect.exit(provideSdk(getConfigKeyWith("", JsonValueSchema), invalidHandler)),
       );
 
       const invalidSetValue = expectFailure(
         yield* Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can supply non-JSON values.
-            configDomain.setConfigKey("theme", undefined),
+            setConfigKey("theme", undefined),
             invalidHandler,
           ),
         ),
@@ -395,36 +418,34 @@ describe("supporting domain boundaries", () => {
         yield* Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can supply objects containing non-JSON values.
-            configDomain.setConfigKey("credentials", sensitiveInvalidValue),
+            setConfigKey("credentials", sensitiveInvalidValue),
             invalidHandler,
           ),
         ),
       );
 
       const sparseSetValue = expectFailure(
-        yield* Effect.exit(
-          provideSdk(configDomain.setConfigKey("sparse", sparseValue), invalidHandler),
-        ),
+        yield* Effect.exit(provideSdk(setConfigKey("sparse", sparseValue), invalidHandler)),
       );
 
       const accessorConfig = expectFailure(
-        yield* Effect.exit(provideSdk(configDomain.writeConfig(accessorValue), invalidHandler)),
+        yield* Effect.exit(provideSdk(writeConfig(accessorValue), invalidHandler)),
       );
 
       const emptySetKey = expectFailure(
-        yield* Effect.exit(provideSdk(configDomain.setConfigKey("", "light"), invalidHandler)),
+        yield* Effect.exit(provideSdk(setConfigKey("", "light"), invalidHandler)),
       );
 
       const dotSetKey = expectFailure(
-        yield* Effect.exit(provideSdk(configDomain.setConfigKey(".", "light"), invalidHandler)),
+        yield* Effect.exit(provideSdk(setConfigKey(".", "light"), invalidHandler)),
       );
 
       const emptyDeleteKey = expectFailure(
-        yield* Effect.exit(provideSdk(configDomain.deleteConfigKey(""), invalidHandler)),
+        yield* Effect.exit(provideSdk(deleteConfigKey(""), invalidHandler)),
       );
 
       const dotDeleteKey = expectFailure(
-        yield* Effect.exit(provideSdk(configDomain.deleteConfigKey(".."), invalidHandler)),
+        yield* Effect.exit(provideSdk(deleteConfigKey(".."), invalidHandler)),
       );
 
       expect(invalidConfig).toBeInstanceOf(PutioValidationError);
@@ -459,11 +480,10 @@ describe("supporting domain boundaries", () => {
         enumerable: true,
         get: () => 1,
       });
-      const forgedPrototype: Record<string, configDomain.PutioJsonValue> = Object.create(null);
+      const forgedPrototype: Record<string, PutioJsonValue> = Object.create(null);
       Object.defineProperty(forgedPrototype, "constructor", { value: Object });
 
-      const forgedValue: Record<string, configDomain.PutioJsonValue> =
-        Object.create(forgedPrototype);
+      const forgedValue: Record<string, PutioJsonValue> = Object.create(forgedPrototype);
 
       forgedValue.enabled = true;
 
@@ -489,11 +509,9 @@ describe("supporting domain boundaries", () => {
 
       const failures = yield* Effect.forEach(invalidValues, (value) =>
         Effect.exit(
-          provideSdk(
-            configDomain.getConfigKey("invalid"),
-            () => inMemoryJsonResponse({ status: "OK", value }),
-            { accessToken: "token-123" },
-          ),
+          provideInMemoryJson(getConfigKey("invalid"), () => ({ status: "OK", value }), {
+            accessToken: "token-123",
+          }),
         ),
       );
 
@@ -505,12 +523,12 @@ describe("supporting domain boundaries", () => {
 
       const fullConfigFailure = expectFailure(
         yield* Effect.exit(
-          provideSdk(
-            configDomain.readConfig(),
+          provideInMemoryJson(
+            readConfig(),
             () => {
               fullConfigRequestCount += 1;
 
-              return inMemoryJsonResponse({ config: new Date(), status: "OK" });
+              return { config: new Date(), status: "OK" };
             },
             { accessToken: "token-123" },
           ),
@@ -542,17 +560,15 @@ describe("supporting domain boundaries", () => {
 
       const valueEnvelopeFailure = expectFailure(
         yield* Effect.exit(
-          provideSdk(
-            configDomain.getConfigKey("accessor"),
-            () => inMemoryJsonResponse(valueEnvelope),
-            { accessToken: "token-123" },
-          ),
+          provideInMemoryJson(getConfigKey("accessor"), () => valueEnvelope, {
+            accessToken: "token-123",
+          }),
         ),
       );
 
       const configEnvelopeFailure = expectFailure(
         yield* Effect.exit(
-          provideSdk(configDomain.readConfig(), () => inMemoryJsonResponse(configEnvelope), {
+          provideInMemoryJson(readConfig(), () => configEnvelope, {
             accessToken: "token-123",
           }),
         ),
@@ -560,9 +576,9 @@ describe("supporting domain boundaries", () => {
 
       const typedValueFailure = expectFailure(
         yield* Effect.exit(
-          provideSdk(
-            configDomain.getConfigKeyWith("typed-invalid", Schema.Unknown),
-            () => inMemoryJsonResponse({ status: "OK", value: new Date() }),
+          provideInMemoryJson(
+            getConfigKeyWith("typed-invalid", Schema.Unknown),
+            () => ({ status: "OK", value: new Date() }),
             { accessToken: "token-123" },
           ),
         ),
@@ -570,9 +586,9 @@ describe("supporting domain boundaries", () => {
 
       const typedConfigFailure = expectFailure(
         yield* Effect.exit(
-          provideSdk(
-            configDomain.readConfigWith(Schema.Unknown),
-            () => inMemoryJsonResponse({ config: new Date(), status: "OK" }),
+          provideInMemoryJson(
+            readConfigWith(Schema.Unknown),
+            () => ({ config: new Date(), status: "OK" }),
             { accessToken: "token-123" },
           ),
         ),
@@ -590,7 +606,7 @@ describe("supporting domain boundaries", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          downloadLinks.createDownloadLinks({
+          createDownloadLinks({
             cursor: "cursor-1",
             ids: [7, 8],
           }),
@@ -607,7 +623,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          downloadLinks.getDownloadLinks(17),
+          getDownloadLinks(17),
           () =>
             jsonResponse({
               links: {
@@ -626,7 +642,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          events.listEvents({
+          listEvents({
             before: 2,
             per_page: 10,
           }),
@@ -655,13 +671,13 @@ describe("supporting domain boundaries", () => {
       ).toMatchObject({ has_more: false });
 
       expect(
-        yield* provideSdk(events.deleteEvent(1), () => jsonResponse({ status: "OK" }), {
+        yield* provideSdk(deleteEvent(1), () => jsonResponse({ status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ status: "OK" });
 
       expect(
-        yield* provideSdk(events.clearEvents(), () => jsonResponse({ status: "OK" }), {
+        yield* provideSdk(clearEvents(), () => jsonResponse({ status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ status: "OK" });
@@ -669,7 +685,7 @@ describe("supporting domain boundaries", () => {
       expect(
         Array.from(
           yield* provideSdk(
-            events.getEventTorrent(1),
+            getEventTorrent(1),
             () => arrayBufferResponse([1, 2, 3], { status: 200 }),
             { accessToken: "token-123" },
           ),
@@ -690,11 +706,11 @@ describe("supporting domain boundaries", () => {
 
       const failures = yield* Effect.all([
         // @ts-expect-error JavaScript callers can provide null instead of a query object.
-        Effect.exit(provideSdk(events.listEvents(null), handler)),
-        Effect.exit(provideSdk(events.listEvents({ before: 0 }), handler)),
-        Effect.exit(provideSdk(events.listEvents({ per_page: 0 }), handler)),
-        Effect.exit(provideSdk(events.deleteEvent(0), handler)),
-        Effect.exit(provideSdk(events.getEventTorrent(0), handler)),
+        Effect.exit(provideSdk(listEvents(null), handler)),
+        Effect.exit(provideSdk(listEvents({ before: 0 }), handler)),
+        Effect.exit(provideSdk(listEvents({ per_page: 0 }), handler)),
+        Effect.exit(provideSdk(deleteEvent(0), handler)),
+        Effect.exit(provideSdk(getEventTorrent(0), handler)),
       ]);
 
       for (const exit of failures) {
@@ -717,28 +733,25 @@ describe("supporting domain boundaries", () => {
 
       const failures = yield* Effect.all([
         // @ts-expect-error A download-link task needs a cursor or file IDs.
-        Effect.exit(provideSdk(downloadLinks.createDownloadLinks(), handler)),
+        Effect.exit(provideSdk(createDownloadLinks(), handler)),
         // @ts-expect-error A download-link task needs a cursor or file IDs.
-        Effect.exit(provideSdk(downloadLinks.createDownloadLinks({}), handler)),
+        Effect.exit(provideSdk(createDownloadLinks({}), handler)),
         // @ts-expect-error Excluded IDs alone select nothing.
-        Effect.exit(provideSdk(downloadLinks.createDownloadLinks({ excludeIds: [7] }), handler)),
-        Effect.exit(provideSdk(downloadLinks.createDownloadLinks({ cursor: "" }), handler)),
-        Effect.exit(provideSdk(downloadLinks.createDownloadLinks({ ids: [] }), handler)),
-        Effect.exit(provideSdk(downloadLinks.createDownloadLinks({ ids: [0] }), handler)),
+        Effect.exit(provideSdk(createDownloadLinks({ excludeIds: [7] }), handler)),
+        Effect.exit(provideSdk(createDownloadLinks({ cursor: "" }), handler)),
+        Effect.exit(provideSdk(createDownloadLinks({ ids: [] }), handler)),
+        Effect.exit(provideSdk(createDownloadLinks({ ids: [0] }), handler)),
         Effect.exit(
-          provideSdk(
-            downloadLinks.createDownloadLinks({ cursor: "cursor", excludeIds: [0] }),
-            handler,
-          ),
+          provideSdk(createDownloadLinks({ cursor: "cursor", excludeIds: [0] }), handler),
         ),
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can provide non-numeric task IDs.
-            downloadLinks.getDownloadLinks("abc/def"),
+            getDownloadLinks("abc/def"),
             handler,
           ),
         ),
-        Effect.exit(provideSdk(downloadLinks.getDownloadLinks(0), handler)),
+        Effect.exit(provideSdk(getDownloadLinks(0), handler)),
       ]);
 
       for (const exit of failures) {
@@ -753,7 +766,7 @@ describe("supporting domain boundaries", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          family.listFamilyInvites(),
+          listFamilyInvites(),
           () =>
             jsonResponse({
               invites: [{ code: "family-1", created_at: "2026-03-17", user_id: null }],
@@ -771,7 +784,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          family.listFamilyMembers(),
+          listFamilyMembers(),
           () =>
             jsonResponse({
               members: [
@@ -792,14 +805,14 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          family.createFamilyInvite(),
+          createFamilyInvite(),
           () => jsonResponse({ code: "family-2", status: "OK" }),
           { accessToken: "token-123" },
         ),
       ).toEqual({ code: "family-2" });
 
       yield* provideSdk(
-        family.removeFamilyMember("sdk user"),
+        removeFamilyMember("sdk user"),
         (request) => {
           expect(request.url).toBe("https://api.put.io/v2/family/sub_account/sdk%20user");
 
@@ -809,7 +822,7 @@ describe("supporting domain boundaries", () => {
       );
 
       yield* provideSdk(
-        family.joinFamily("family/code"),
+        joinFamily("family/code"),
         (request) => {
           expect(request.url).toBe("https://api.put.io/v2/family/join/family%2Fcode");
 
@@ -820,7 +833,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          friendInvites.listFriendInvites(),
+          listFriendInvites(),
           () =>
             jsonResponse({
               invites: [{ code: "friend-1", created_at: "2026-03-17", user: null }],
@@ -836,7 +849,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          friendInvites.createFriendInvite(),
+          createFriendInvite(),
           () => jsonResponse({ code: "friend-2", status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -844,7 +857,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          friends.listFriends(),
+          listFriends(),
           () =>
             jsonResponse({
               friends: [
@@ -876,7 +889,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          friends.searchFriends("sdk user"),
+          searchFriends("sdk user"),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/friends/user-search/sdk%20user");
 
@@ -898,7 +911,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          friends.listWaitingRequests(),
+          listWaitingRequests(),
           () =>
             jsonResponse({
               friends: [{ avatar_url: "https://put.io/avatar.png", id: 3, name: "Waiting" }],
@@ -909,16 +922,14 @@ describe("supporting domain boundaries", () => {
       ).toHaveLength(1);
 
       expect(
-        yield* provideSdk(
-          friends.countWaitingRequests(),
-          () => jsonResponse({ count: 2, status: "OK" }),
-          { accessToken: "token-123" },
-        ),
+        yield* provideSdk(countWaitingRequests(), () => jsonResponse({ count: 2, status: "OK" }), {
+          accessToken: "token-123",
+        }),
       ).toBe(2);
 
       expect(
         yield* provideSdk(
-          friends.listSentRequests(),
+          listSentRequests(),
           () =>
             jsonResponse({
               friends: [{ avatar_url: "https://put.io/avatar.png", id: 4, name: "Sent" }],
@@ -929,38 +940,32 @@ describe("supporting domain boundaries", () => {
       ).toHaveLength(1);
 
       expect(
-        yield* provideSdk(
-          friends.sendFriendRequest("sdk user"),
-          () => jsonResponse({ status: "OK" }),
-          { accessToken: "token-123" },
-        ),
+        yield* provideSdk(sendFriendRequest("sdk user"), () => jsonResponse({ status: "OK" }), {
+          accessToken: "token-123",
+        }),
       ).toEqual({ status: "OK" });
 
       expect(
-        yield* provideSdk(friends.removeFriend("sdk user"), () => jsonResponse({ status: "OK" }), {
+        yield* provideSdk(removeFriend("sdk user"), () => jsonResponse({ status: "OK" }), {
+          accessToken: "token-123",
+        }),
+      ).toEqual({ status: "OK" });
+
+      expect(
+        yield* provideSdk(approveFriendRequest("sdk user"), () => jsonResponse({ status: "OK" }), {
+          accessToken: "token-123",
+        }),
+      ).toEqual({ status: "OK" });
+
+      expect(
+        yield* provideSdk(denyFriendRequest("sdk user"), () => jsonResponse({ status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ status: "OK" });
 
       expect(
         yield* provideSdk(
-          friends.approveFriendRequest("sdk user"),
-          () => jsonResponse({ status: "OK" }),
-          { accessToken: "token-123" },
-        ),
-      ).toEqual({ status: "OK" });
-
-      expect(
-        yield* provideSdk(
-          friends.denyFriendRequest("sdk user"),
-          () => jsonResponse({ status: "OK" }),
-          { accessToken: "token-123" },
-        ),
-      ).toEqual({ status: "OK" });
-
-      expect(
-        yield* provideSdk(
-          friends.getFriendSharedFolder("sdk user"),
+          getFriendSharedFolder("sdk user"),
           () => jsonResponse({ file: sharedFile, status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -979,24 +984,24 @@ describe("supporting domain boundaries", () => {
       };
 
       const failures = yield* Effect.all([
-        Effect.exit(provideSdk(family.removeFamilyMember(""), invalidHandler)),
+        Effect.exit(provideSdk(removeFamilyMember(""), invalidHandler)),
         Effect.exit(
-          provideSdk(family.removeFamilyMember(".."), invalidHandler, { accessToken: "token-123" }),
+          provideSdk(removeFamilyMember(".."), invalidHandler, { accessToken: "token-123" }),
         ),
         Effect.exit(
-          provideSdk(family.removeFamilyMember("."), invalidHandler, { accessToken: "token-123" }),
+          provideSdk(removeFamilyMember("."), invalidHandler, { accessToken: "token-123" }),
         ),
-        Effect.exit(provideSdk(family.joinFamily(""), invalidHandler)),
-        Effect.exit(provideSdk(friends.searchFriends(""), invalidHandler)),
-        Effect.exit(provideSdk(friends.sendFriendRequest(""), invalidHandler)),
-        Effect.exit(provideSdk(friends.removeFriend(""), invalidHandler)),
-        Effect.exit(provideSdk(friends.approveFriendRequest(""), invalidHandler)),
-        Effect.exit(provideSdk(friends.denyFriendRequest(""), invalidHandler)),
-        Effect.exit(provideSdk(friends.getFriendSharedFolder(""), invalidHandler)),
+        Effect.exit(provideSdk(joinFamily(""), invalidHandler)),
+        Effect.exit(provideSdk(searchFriends(""), invalidHandler)),
+        Effect.exit(provideSdk(sendFriendRequest(""), invalidHandler)),
+        Effect.exit(provideSdk(removeFriend(""), invalidHandler)),
+        Effect.exit(provideSdk(approveFriendRequest(""), invalidHandler)),
+        Effect.exit(provideSdk(denyFriendRequest(""), invalidHandler)),
+        Effect.exit(provideSdk(getFriendSharedFolder(""), invalidHandler)),
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can supply non-string usernames.
-            friends.searchFriends(null),
+            searchFriends(null),
             invalidHandler,
           ),
         ),
@@ -1013,15 +1018,13 @@ describe("supporting domain boundaries", () => {
   it.effect("covers ifttt and tunnel routes", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(
-          ifttt.getIftttStatus(),
-          () => jsonResponse({ enabled: true, status: "OK" }),
-          { accessToken: "token-123" },
-        ),
+        yield* provideSdk(getIftttStatus(), () => jsonResponse({ enabled: true, status: "OK" }), {
+          accessToken: "token-123",
+        }),
       ).toEqual({ enabled: true });
 
       yield* provideSdk(
-        ifttt.sendIftttEvent({
+        sendIftttEvent({
           clientName: "SDK",
           eventType: "playback_started",
           ingredients: {
@@ -1046,7 +1049,7 @@ describe("supporting domain boundaries", () => {
       );
 
       yield* provideSdk(
-        ifttt.sendIftttEvent({
+        sendIftttEvent({
           eventType: "custom_event",
           ingredients: { nested: { enabled: true } },
         }),
@@ -1062,7 +1065,7 @@ describe("supporting domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          tunnel.listTunnelRoutes(),
+          listTunnelRoutes(),
           () =>
             jsonResponse({
               routes: [
@@ -1098,11 +1101,11 @@ describe("supporting domain boundaries", () => {
 
       const failures = yield* Effect.all([
         // @ts-expect-error JavaScript callers can provide null instead of a request object.
-        Effect.exit(provideSdk(ifttt.sendIftttEvent(null), handler)),
-        Effect.exit(provideSdk(ifttt.sendIftttEvent({ eventType: "", ingredients: {} }), handler)),
+        Effect.exit(provideSdk(sendIftttEvent(null), handler)),
+        Effect.exit(provideSdk(sendIftttEvent({ eventType: "", ingredients: {} }), handler)),
         Effect.exit(
           provideSdk(
-            ifttt.sendIftttEvent({
+            sendIftttEvent({
               eventType: "playback_started",
               ingredients: { file_id: 7, file_name: "SDK File" },
             }),
@@ -1111,7 +1114,7 @@ describe("supporting domain boundaries", () => {
         ),
         Effect.exit(
           provideSdk(
-            ifttt.sendIftttEvent({
+            sendIftttEvent({
               eventType: "playback_stopped",
               ingredients: { file_id: 0, file_name: "SDK File", file_type: "VIDEO" },
             }),
@@ -1120,7 +1123,7 @@ describe("supporting domain boundaries", () => {
         ),
         Effect.exit(
           provideSdk(
-            ifttt.sendIftttEvent({
+            sendIftttEvent({
               eventType: "custom_event",
               // @ts-expect-error JavaScript callers can provide non-JSON ingredient values.
               ingredients: { created_at: new Date() },
@@ -1130,7 +1133,7 @@ describe("supporting domain boundaries", () => {
         ),
         Effect.exit(
           provideSdk(
-            ifttt.sendIftttEvent({
+            sendIftttEvent({
               eventType: "custom_event",
               ingredients: {},
               // @ts-expect-error JavaScript callers can provide unknown request properties.
@@ -1153,7 +1156,7 @@ describe("supporting domain boundaries", () => {
     Effect.gen(function* () {
       const failure = yield* Effect.exit(
         provideSdk(
-          downloadLinks.getDownloadLinks(9),
+          getDownloadLinks(9),
           () =>
             jsonResponse(
               {
@@ -1177,7 +1180,7 @@ describe("supporting domain boundaries", () => {
 
       const iftttFailure = yield* Effect.exit(
         provideSdk(
-          ifttt.sendIftttEvent({
+          sendIftttEvent({
             eventType: "playback_started",
             ingredients: {
               file_id: 7,
@@ -1219,14 +1222,14 @@ describe("supporting domain boundaries", () => {
       const failures = yield* Effect.all([
         Effect.exit(
           provideSdk(
-            configDomain.readConfigWith(callerSchema),
+            readConfigWith(callerSchema),
             () => jsonResponse({ config: { theme: "light" }, status: "OK" }),
             { accessToken: "token-123" },
           ),
         ),
         Effect.exit(
           provideSdk(
-            configDomain.getConfigKeyWith("theme", Schema.Literal("dark")),
+            getConfigKeyWith("theme", Schema.Literal("dark")),
             () => jsonResponse({ status: "OK", value: "light" }),
             { accessToken: "token-123" },
           ),
@@ -1244,14 +1247,14 @@ describe("supporting domain boundaries", () => {
       const failures = yield* Effect.all([
         Effect.exit(
           provideSdk(
-            configDomain.readConfigWith(Schema.Struct({ theme: Schema.Literal("dark") })),
+            readConfigWith(Schema.Struct({ theme: Schema.Literal("dark") })),
             () => jsonResponse({ config: { theme: "dark" }, status: "ERROR" }),
             { accessToken: "token-123" },
           ),
         ),
         Effect.exit(
           provideSdk(
-            configDomain.getConfigKeyWith("theme", Schema.Literal("dark")),
+            getConfigKeyWith("theme", Schema.Literal("dark")),
             () => jsonResponse({ status: "OK" }),
             { accessToken: "token-123" },
           ),

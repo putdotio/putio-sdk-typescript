@@ -569,7 +569,7 @@ export type FileListResponseFor<TQuery extends { readonly breadcrumbs?: 1 | unde
       ? {
           readonly breadcrumbs: ReadonlyArray<FileBreadcrumb>;
         }
-      : {});
+      : unknown);
 
 export type FileSearchResponse = Schema.Schema.Type<typeof FilesSearchEnvelopeSchema>;
 
@@ -661,13 +661,13 @@ export type FileResponseFor<TQuery extends FileQuery> = FileBase &
     ? {
         readonly stream_url: string | null;
       }
-    : {}) &
+    : unknown) &
   (TQuery["mp4_status"] extends 1
     ? {
         readonly mp4_size: number | null;
         readonly need_convert: boolean;
       }
-    : {}) &
+    : unknown) &
   (TQuery["mp4_stream_url"] extends 1
     ? | {
           readonly is_mp4_available: true;
@@ -680,29 +680,29 @@ export type FileResponseFor<TQuery extends FileQuery> = FileBase &
           readonly mp4_size: number | null;
           readonly need_convert: boolean;
         }
-    : {}) &
+    : unknown) &
   (TQuery["video_metadata"] extends 1
     ? TQuery["media_metadata"] extends 1
-      ? {}
+      ? unknown
       : {
           readonly video_metadata: FileMediaMetadata | null;
         }
-    : {}) &
+    : unknown) &
   (TQuery["media_metadata"] extends 1
     ? {
         readonly media_metadata: FileMediaMetadata | null;
       }
-    : {}) &
+    : unknown) &
   (TQuery["codecs"] extends 1
     ? {
         readonly content_type_and_codecs: string | null;
       }
-    : {}) &
+    : unknown) &
   (TQuery["media_info"] extends 1
     ? {
         readonly media_info: FileMediaInfo | null;
       }
-    : {});
+    : unknown);
 
 export const QueryFilesErrorSpec = definePutioOperationErrorSpec({
   domain: "files",

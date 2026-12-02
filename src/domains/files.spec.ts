@@ -9,7 +9,6 @@ import { normalizePutioSdkOptions, PutioSdkConfig } from "../core/http.js";
 import type { PutioSdkContext } from "../core/http.js";
 import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
-import * as files from "./files.js";
 import {
   emptyResponse,
   expectFailure,
@@ -19,6 +18,66 @@ import {
   provideConfig,
   provideSdk,
 } from "../../test/support/sdk-test.js";
+import {
+  SHARED_WITH_YOU_ROOT_ID,
+  buildFileApiContentUrl,
+  buildFileApiDownloadUrl,
+  buildFileApiMp4DownloadUrl,
+  buildFileHlsStreamUrl,
+  buildFileXspfPlaylistUrl,
+  canWriteFile,
+  continueFiles,
+  continueSearch,
+  convertFileSelectionToMp4,
+  convertFileToMp4,
+  convertFilesToMp4,
+  copyFile,
+  createFileUploadFormData,
+  createFileUploadRequest,
+  createFolder,
+  deleteFileExtraction,
+  deleteFileMp4,
+  deleteFileSelection,
+  deleteFiles,
+  extractFiles,
+  findNextFile,
+  findNextVideo,
+  getApiContentUrl,
+  getApiDownloadUrl,
+  getApiMp4DownloadUrl,
+  getDownloadUrl,
+  getFile,
+  getFileChild,
+  getHlsMasterPlaylist,
+  getHlsStreamUrl,
+  getMp4Status,
+  getStartFrom,
+  getXspfPlaylistUrl,
+  listActiveMp4Conversions,
+  listFileExtractions,
+  listFileSubtitles,
+  moveFileSelection,
+  moveFiles,
+  putMp4ToMyFiles,
+  queryFiles,
+  renameFile,
+  resetFileSortSettings,
+  resetStartFrom,
+  searchFiles,
+  setFileSort,
+  setFilesWatchStatus,
+  setStartFrom,
+  touchFiles,
+  uploadFile,
+} from "./files.js";
+import type {
+  FileBreadcrumb,
+  FileBroad,
+  FileQuery,
+  FilesListQuery,
+  GetFileChildError,
+  GetFileError,
+} from "./files.js";
 
 const baseFile = {
   content_type: "video/mp4",
@@ -50,10 +109,9 @@ const badCursorFailure = <A, E>(effect: Effect.Effect<A, E, PutioSdkContext>) =>
     ),
   ).pipe(Effect.map((exit) => expectFailure<unknown>(exit)));
 
-const get = (query: files.FileQuery | undefined) => files.getFile({ id: 1, query });
+const get = (query: FileQuery | undefined) => getFile({ id: 1, query });
 
-const getChild = (query: files.FileQuery | undefined) =>
-  files.getFileChild({ name: "a", parentId: 0, query });
+const getChild = (query: FileQuery | undefined) => getFileChild({ name: "a", parentId: 0, query });
 
 describe("files domain", () => {
   it.effect("preserves a null codec name in subtitle media info", () =>
@@ -61,7 +119,7 @@ describe("files domain", () => {
       const stream = { codec_type: "subtitle", codec_name: null };
 
       const file = yield* provideSdk(
-        files.getFile({ id: 9, query: { media_info: 1 } }),
+        getFile({ id: 9, query: { media_info: 1 } }),
         () =>
           jsonResponse({ file: { ...baseFile, media_info: { streams: [stream] } }, status: "OK" }),
         { accessToken: "token-123" },
@@ -76,7 +134,7 @@ describe("files domain", () => {
       const stream = { codec_name: "mjpeg", codec_type: "video", level };
 
       const file = yield* provideSdk(
-        files.getFile({ id: 9, query: { media_info: 1 } }),
+        getFile({ id: 9, query: { media_info: 1 } }),
         () =>
           jsonResponse({ file: { ...baseFile, media_info: { streams: [stream] } }, status: "OK" }),
         { accessToken: "token-123" },
@@ -90,7 +148,7 @@ describe("files domain", () => {
     Effect.gen(function* () {
       const exit = yield* Effect.exit(
         provideSdk(
-          files.getFile({ id: 9, query: { media_info: 1 } }),
+          getFile({ id: 9, query: { media_info: 1 } }),
           () =>
             jsonResponse({
               file: { ...baseFile, media_info: { streams: [{ level }] } },
@@ -108,7 +166,7 @@ describe("files domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          files.getFileChild({
+          getFileChild({
             name: "SDK File",
             parentId: 7,
             query: { stream_url: 1 },
@@ -138,7 +196,7 @@ describe("files domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          files.copyFile({ fileId: 9, name: "SDK Copy", parentId: 7 }),
+          copyFile({ fileId: 9, name: "SDK Copy", parentId: 7 }),
           (request) => {
             const body = getFormBody(request);
             expect(request.method).toBe("POST");
@@ -158,7 +216,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.touchFiles({
+          touchFiles({
             fileIds: [9, 10],
             updatedAt: new Date("2026-08-01T12:30:00.000Z"),
           }),
@@ -177,7 +235,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.canWriteFile(9),
+          canWriteFile(9),
           (request) => {
             expect(request.method).toBe("GET");
             expect(request.url).toBe("https://api.put.io/v2/files/9/can-write");
@@ -202,26 +260,26 @@ describe("files domain", () => {
 
       const failures = yield* Effect.all([
         Effect.exit(
-          provideSdk(files.getFileChild({ name: "", parentId: 0 }), handler, {
+          provideSdk(getFileChild({ name: "", parentId: 0 }), handler, {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideSdk(files.copyFile({ fileId: 0, parentId: 0 }), handler, {
+          provideSdk(copyFile({ fileId: 0, parentId: 0 }), handler, {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideSdk(files.touchFiles({ fileIds: [] }), handler, {
+          provideSdk(touchFiles({ fileIds: [] }), handler, {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideSdk(files.touchFiles({ fileIds: [9], updatedAt: new Date(Number.NaN) }), handler, {
+          provideSdk(touchFiles({ fileIds: [9], updatedAt: new Date(Number.NaN) }), handler, {
             accessToken: "token-123",
           }),
         ),
-        Effect.exit(provideSdk(files.canWriteFile(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(canWriteFile(0), handler, { accessToken: "token-123" })),
       ]);
 
       for (const exit of failures) {
@@ -236,7 +294,7 @@ describe("files domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          files.setFileSort({ fileId: 42, sortBy: "MODIFIED_DESC" }),
+          setFileSort({ fileId: 42, sortBy: "MODIFIED_DESC" }),
           (request) => {
             const body = getFormBody(request);
             expect(request.method).toBe("POST");
@@ -252,7 +310,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.resetFileSortSettings(),
+          resetFileSortSettings(),
           (request) => {
             expect(request.method).toBe("POST");
             expect(request.url).toBe("https://api.put.io/v2/files/remove-sort-by-settings");
@@ -274,7 +332,7 @@ describe("files domain", () => {
       ].join("\n");
 
       const playlist = yield* provideSdk(
-        files.getHlsMasterPlaylist(42, {
+        getHlsMasterPlaylist(42, {
           downloadToken: "download-token-456",
           maxSubtitleCount: 2,
           playOriginal: false,
@@ -300,7 +358,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.getHlsMasterPlaylist(42, {
+          getHlsMasterPlaylist(42, {
             downloadToken: "download-token-456",
             playOriginal: true,
           }),
@@ -316,7 +374,7 @@ describe("files domain", () => {
       const invalidMedia = expectFailure(
         yield* Effect.exit(
           provideSdk(
-            files.getHlsMasterPlaylist(42, {
+            getHlsMasterPlaylist(42, {
               downloadToken: "download-token-456",
               playOriginal: true,
             }),
@@ -350,7 +408,7 @@ describe("files domain", () => {
         expectFailure(
           yield* Effect.exit(
             provideSdk(
-              files.getHlsMasterPlaylist(0, { downloadToken: "download-token-456" }),
+              getHlsMasterPlaylist(0, { downloadToken: "download-token-456" }),
               () => emptyResponse(),
               {
                 accessToken: "token-123",
@@ -363,13 +421,9 @@ describe("files domain", () => {
       expect(
         expectFailure(
           yield* Effect.exit(
-            provideSdk(
-              files.getHlsMasterPlaylist(42, { downloadToken: "" }),
-              () => emptyResponse(),
-              {
-                accessToken: "token-123",
-              },
-            ),
+            provideSdk(getHlsMasterPlaylist(42, { downloadToken: "" }), () => emptyResponse(), {
+              accessToken: "token-123",
+            }),
           ),
         ),
       ).toBeInstanceOf(PutioValidationError);
@@ -379,7 +433,7 @@ describe("files domain", () => {
   it.effect("accepts the virtual sharing tree ids for list and get, and still rejects -1", () =>
     Effect.gen(function* () {
       const sharedRoot = yield* provideSdk(
-        files.queryFiles(files.SHARED_WITH_YOU_ROOT_ID),
+        queryFiles(SHARED_WITH_YOU_ROOT_ID),
         (request) => {
           expect(request.url).toBe("https://api.put.io/v2/files/list?parent_id=-2");
 
@@ -396,7 +450,7 @@ describe("files domain", () => {
       expect(sharedRoot.files[0]?.id).toBe(-7000);
 
       const sharerFolder = yield* provideSdk(
-        files.getFile({ id: -7000 }),
+        getFile({ id: -7000 }),
         (request) => {
           expect(request.url).toBe("https://api.put.io/v2/files/-7000");
 
@@ -412,10 +466,10 @@ describe("files domain", () => {
 
       const negativeIdFailures = yield* Effect.all([
         Effect.exit(
-          provideSdk(files.queryFiles(-1), () => emptyResponse(), { accessToken: "token-123" }),
+          provideSdk(queryFiles(-1), () => emptyResponse(), { accessToken: "token-123" }),
         ),
         Effect.exit(
-          provideSdk(files.getFile({ id: -1 }), () => emptyResponse(), {
+          provideSdk(getFile({ id: -1 }), () => emptyResponse(), {
             accessToken: "token-123",
           }),
         ),
@@ -440,7 +494,7 @@ describe("files domain", () => {
 
       const invalidFileId = expectFailure(
         yield* Effect.exit(
-          provideSdk(files.setFileSort({ fileId: -1, sortBy: "NAME_ASC" }), handler, {
+          provideSdk(setFileSort({ fileId: -1, sortBy: "NAME_ASC" }), handler, {
             accessToken: "token-123",
           }),
         ),
@@ -450,7 +504,7 @@ describe("files domain", () => {
         yield* Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can still supply unknown sort values.
-            files.setFileSort({ fileId: 1, sortBy: "INVALID" }),
+            setFileSort({ fileId: 1, sortBy: "INVALID" }),
             handler,
             { accessToken: "token-123" },
           ),
@@ -466,7 +520,7 @@ describe("files domain", () => {
   it.effect("builds direct access URLs and config-backed helpers", () =>
     Effect.gen(function* () {
       expect(
-        files.buildFileApiDownloadUrl("https://api.put.io", 42, {
+        buildFileApiDownloadUrl("https://api.put.io", 42, {
           name: "hello world.mp4",
           downloadToken: "token-123",
           useTunnel: false,
@@ -476,13 +530,13 @@ describe("files domain", () => {
       );
 
       expect(
-        files.buildFileApiContentUrl("https://api.put.io", 42, {
+        buildFileApiContentUrl("https://api.put.io", 42, {
           downloadToken: "token-123",
         }),
       ).toBe("https://api.put.io/v2/files/42/stream?oauth_token=token-123");
 
       expect(
-        files.buildFileApiMp4DownloadUrl("https://api.put.io", 42, {
+        buildFileApiMp4DownloadUrl("https://api.put.io", 42, {
           convert: true,
           name: "hello world.mp4",
           downloadToken: "token-123",
@@ -493,7 +547,7 @@ describe("files domain", () => {
       );
 
       expect(
-        files.buildFileHlsStreamUrl("https://api.put.io", 42, {
+        buildFileHlsStreamUrl("https://api.put.io", 42, {
           maxSubtitleCount: 2,
           downloadToken: "token-123",
           playOriginal: false,
@@ -504,7 +558,7 @@ describe("files domain", () => {
       );
 
       expect(
-        files.buildFileXspfPlaylistUrl("https://api.put.io", 42, {
+        buildFileXspfPlaylistUrl("https://api.put.io", 42, {
           downloadToken: "token-123",
         }),
       ).toBe("https://api.put.io/v2/files/42/xspf?oauth_token=token-123");
@@ -513,17 +567,14 @@ describe("files domain", () => {
       const downloadToken = "download-123";
 
       const configBackedUrls = yield* Effect.all([
-        provideConfig(files.getApiDownloadUrl(42, { downloadToken }), accessTokenConfig),
+        provideConfig(getApiDownloadUrl(42, { downloadToken }), accessTokenConfig),
+        provideConfig(getApiContentUrl(42, { downloadToken, useTunnel: false }), accessTokenConfig),
         provideConfig(
-          files.getApiContentUrl(42, { downloadToken, useTunnel: false }),
+          getApiMp4DownloadUrl(42, { convert: true, downloadToken }),
           accessTokenConfig,
         ),
-        provideConfig(
-          files.getApiMp4DownloadUrl(42, { convert: true, downloadToken }),
-          accessTokenConfig,
-        ),
-        provideConfig(files.getHlsStreamUrl(42, { downloadToken }), accessTokenConfig),
-        provideConfig(files.getXspfPlaylistUrl(42, { downloadToken }), accessTokenConfig),
+        provideConfig(getHlsStreamUrl(42, { downloadToken }), accessTokenConfig),
+        provideConfig(getXspfPlaylistUrl(42, { downloadToken }), accessTokenConfig),
       ]);
 
       expect(configBackedUrls).toEqual([
@@ -535,7 +586,7 @@ describe("files domain", () => {
       ]);
 
       const uploadRequest = yield* provideConfig(
-        files.createFileUploadRequest({
+        createFileUploadRequest({
           file: new Blob(["hello"], { type: "text/plain" }),
           fileName: "hello.txt",
           parentId: 7,
@@ -556,17 +607,17 @@ describe("files domain", () => {
 
       const missingDownloadToken = yield* Effect.all([
         // @ts-expect-error JavaScript callers can omit the download token.
-        Effect.exit(provideConfig(files.getApiDownloadUrl(42, {}), accessTokenConfig)),
+        Effect.exit(provideConfig(getApiDownloadUrl(42, {}), accessTokenConfig)),
         // @ts-expect-error JavaScript callers can omit the download token.
-        Effect.exit(provideConfig(files.getApiContentUrl(42, {}), accessTokenConfig)),
+        Effect.exit(provideConfig(getApiContentUrl(42, {}), accessTokenConfig)),
         Effect.exit(
           // @ts-expect-error JavaScript callers can omit the download token.
-          provideConfig(files.getApiMp4DownloadUrl(42, { convert: true }), accessTokenConfig),
+          provideConfig(getApiMp4DownloadUrl(42, { convert: true }), accessTokenConfig),
         ),
         // @ts-expect-error JavaScript callers can omit the download token.
-        Effect.exit(provideConfig(files.getHlsStreamUrl(42, {}), accessTokenConfig)),
+        Effect.exit(provideConfig(getHlsStreamUrl(42, {}), accessTokenConfig)),
         // @ts-expect-error JavaScript callers can omit the download token.
-        Effect.exit(provideConfig(files.getXspfPlaylistUrl(42, {}), accessTokenConfig)),
+        Effect.exit(provideConfig(getXspfPlaylistUrl(42, {}), accessTokenConfig)),
       ]);
 
       for (const exit of missingDownloadToken) {
@@ -576,73 +627,73 @@ describe("files domain", () => {
 
       const invalidDirectAccess = yield* Effect.all([
         Effect.exit(
-          provideConfig(files.getApiDownloadUrl(0, { downloadToken }), {
+          provideConfig(getApiDownloadUrl(0, { downloadToken }), {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideConfig(files.getApiDownloadUrl(42, { downloadToken, name: "" }), {
+          provideConfig(getApiDownloadUrl(42, { downloadToken, name: "" }), {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideConfig(files.getApiContentUrl(0, { downloadToken }), { accessToken: "token-123" }),
+          provideConfig(getApiContentUrl(0, { downloadToken }), { accessToken: "token-123" }),
         ),
         Effect.exit(
           provideConfig(
             // @ts-expect-error JavaScript callers can supply invalid boolean options.
-            files.getApiContentUrl(42, { downloadToken, useTunnel: "yes" }),
+            getApiContentUrl(42, { downloadToken, useTunnel: "yes" }),
             { accessToken: "token-123" },
           ),
         ),
         Effect.exit(
           provideConfig(
             // @ts-expect-error JavaScript callers can supply null options.
-            files.getApiContentUrl(42, null),
+            getApiContentUrl(42, null),
             { accessToken: "token-123" },
           ),
         ),
         Effect.exit(
           provideConfig(
             // @ts-expect-error JavaScript callers can supply excess option properties.
-            files.getApiContentUrl(42, { downloadToken, unexpected: true }),
+            getApiContentUrl(42, { downloadToken, unexpected: true }),
             { accessToken: "token-123" },
           ),
         ),
         Effect.exit(
-          provideConfig(files.getApiMp4DownloadUrl(0, { downloadToken }), {
+          provideConfig(getApiMp4DownloadUrl(0, { downloadToken }), {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
           provideConfig(
             // @ts-expect-error JavaScript callers can supply invalid boolean options.
-            files.getApiMp4DownloadUrl(42, { convert: "yes", downloadToken }),
+            getApiMp4DownloadUrl(42, { convert: "yes", downloadToken }),
             { accessToken: "token-123" },
           ),
         ),
         Effect.exit(
-          provideConfig(files.getHlsStreamUrl(42, { downloadToken, maxSubtitleCount: 0 }), {
+          provideConfig(getHlsStreamUrl(42, { downloadToken, maxSubtitleCount: 0 }), {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideConfig(files.getHlsStreamUrl(42, { downloadToken, subtitleLanguages: [] }), {
+          provideConfig(getHlsStreamUrl(42, { downloadToken, subtitleLanguages: [] }), {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideConfig(files.getHlsStreamUrl(42, { downloadToken: "" }), {
+          provideConfig(getHlsStreamUrl(42, { downloadToken: "" }), {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideConfig(files.getXspfPlaylistUrl(0, { downloadToken }), {
+          provideConfig(getXspfPlaylistUrl(0, { downloadToken }), {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideConfig(files.getXspfPlaylistUrl(42, { downloadToken: "" }), {
+          provideConfig(getXspfPlaylistUrl(42, { downloadToken: "" }), {
             accessToken: "token-123",
           }),
         ),
@@ -658,7 +709,7 @@ describe("files domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          files.getFile({
+          getFile({
             id: 9,
           }),
           () =>
@@ -672,7 +723,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.getFile({ id: 0 }),
+          getFile({ id: 0 }),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/files/0");
 
@@ -686,7 +737,7 @@ describe("files domain", () => {
       ).toMatchObject({ id: 0, name: "Root" });
 
       const file = yield* provideSdk(
-        files.getFile({
+        getFile({
           id: 9,
           query: {
             codecs: 1,
@@ -739,7 +790,7 @@ describe("files domain", () => {
       });
 
       const matroska = yield* provideSdk(
-        files.getFile({ id: 10, query: { media_info: 1 } }),
+        getFile({ id: 10, query: { media_info: 1 } }),
         () =>
           jsonResponse({
             file: {
@@ -777,7 +828,7 @@ describe("files domain", () => {
 
       const validationExit = yield* Effect.exit(
         provideSdk(
-          files.getFile({
+          getFile({
             id: 9,
             query: {
               stream_url: 1,
@@ -813,7 +864,7 @@ describe("files domain", () => {
       ] as const) {
         const missingExit = yield* Effect.exit(
           provideSdk(
-            files.getFile({
+            getFile({
               id: 9,
               query,
             }),
@@ -833,7 +884,7 @@ describe("files domain", () => {
       }
 
       const listResponse = yield* provideSdk(
-        files.queryFiles(5, {
+        queryFiles(5, {
           per_page: 2,
           sort_by: "NAME_ASC",
         }),
@@ -857,7 +908,7 @@ describe("files domain", () => {
       expect(listResponse.files).toHaveLength(1);
 
       const sharedWithYou = yield* provideSdk(
-        files.queryFiles("friends", { total: 1 }),
+        queryFiles("friends", { total: 1 }),
         (request) => {
           expect(request.url).toBe(
             "https://api.put.io/v2/files/list/items-shared-with-you?total=1",
@@ -878,7 +929,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.continueFiles("cursor-1", { per_page: 3 }),
+          continueFiles("cursor-1", { per_page: 3 }),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/files/list/continue?per_page=3");
             expect(getFormBody(request).get("cursor")).toBe("cursor-1");
@@ -897,7 +948,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.searchFiles({
+          searchFiles({
             per_page: 25,
             query: "sdk",
           }),
@@ -917,7 +968,7 @@ describe("files domain", () => {
 
       const invalidSearch = yield* Effect.exit(
         provideSdk(
-          files.searchFiles({
+          searchFiles({
             per_page: 0,
             query: "sdk",
           }),
@@ -932,7 +983,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.continueSearch("cursor-2", { per_page: 5 }),
+          continueSearch("cursor-2", { per_page: 5 }),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/files/search/continue?per_page=5");
             expect(getFormBody(request).get("cursor")).toBe("cursor-2");
@@ -953,8 +1004,8 @@ describe("files domain", () => {
   it.effect("names continue failures after the continue operation", () =>
     Effect.gen(function* () {
       const failures = {
-        continue: yield* badCursorFailure(files.continueFiles("cursor-2")),
-        continueSearch: yield* badCursorFailure(files.continueSearch("cursor-2")),
+        continue: yield* badCursorFailure(continueFiles("cursor-2")),
+        continueSearch: yield* badCursorFailure(continueSearch("cursor-2")),
       };
 
       for (const [operation, failure] of Object.entries(failures)) {
@@ -969,7 +1020,7 @@ describe("files domain", () => {
       const listing = { cursor: null, files: [baseFile], parent: baseFile, status: "OK", total: 1 };
 
       const withBreadcrumbs = yield* provideSdk(
-        files.queryFiles(5, { breadcrumbs: 1 }),
+        queryFiles(5, { breadcrumbs: 1 }),
         (request) => {
           expect(request.url).toBe("https://api.put.io/v2/files/list?breadcrumbs=1&parent_id=5");
 
@@ -978,29 +1029,27 @@ describe("files domain", () => {
         { accessToken: "token-123" },
       );
 
-      expectTypeOf(withBreadcrumbs.breadcrumbs).toEqualTypeOf<
-        ReadonlyArray<files.FileBreadcrumb>
-      >();
+      expectTypeOf(withBreadcrumbs.breadcrumbs).toEqualTypeOf<ReadonlyArray<FileBreadcrumb>>();
       expect(withBreadcrumbs.breadcrumbs).toEqual([[0, "Your Files"]]);
 
       const withoutBreadcrumbs = yield* provideSdk(
-        files.queryFiles(5, { per_page: 2 }),
+        queryFiles(5, { per_page: 2 }),
         () => jsonResponse(listing),
         { accessToken: "token-123" },
       );
 
       expectTypeOf(withoutBreadcrumbs.breadcrumbs).toEqualTypeOf<
-        ReadonlyArray<files.FileBreadcrumb> | undefined
+        ReadonlyArray<FileBreadcrumb> | undefined
       >();
       expect(withoutBreadcrumbs.breadcrumbs).toBeUndefined();
 
-      const widenedQuery: files.FilesListQuery = { breadcrumbs: 1 };
+      const widenedQuery: FilesListQuery = { breadcrumbs: 1 };
 
-      expectTypeOf(files.queryFiles(5, widenedQuery)).toEqualTypeOf(files.queryFiles(5));
+      expectTypeOf(queryFiles(5, widenedQuery)).toEqualTypeOf(queryFiles(5));
 
       for (const parent of [5, "friends"] as const) {
         const exit = yield* Effect.exit(
-          provideSdk(files.queryFiles(parent, { breadcrumbs: 1 }), () => jsonResponse(listing), {
+          provideSdk(queryFiles(parent, { breadcrumbs: 1 }), () => jsonResponse(listing), {
             accessToken: "token-123",
           }),
         );
@@ -1017,7 +1066,7 @@ describe("files domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          files.createFolder({
+          createFolder({
             name: "SDK",
             parent_id: 0,
           }),
@@ -1042,7 +1091,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.renameFile({
+          renameFile({
             file_id: 9,
             name: "Renamed",
           }),
@@ -1059,7 +1108,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.deleteFiles([9, 10], {
+          deleteFiles([9, 10], {
             ignoreFileOwner: true,
             partialDelete: true,
             skipTrash: true,
@@ -1082,7 +1131,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.deleteFileSelection(
+          deleteFileSelection(
             {
               cursor: "cursor-1",
               excludeIds: [11],
@@ -1111,7 +1160,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.moveFiles([9, 10], 7),
+          moveFiles([9, 10], 7),
           (request) => {
             const body = getFormBody(request);
             expect(body.get("file_ids")).toBe("9,10");
@@ -1128,7 +1177,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.moveFileSelection(
+          moveFileSelection(
             {
               cursor: "cursor-1",
               ids: [9],
@@ -1163,61 +1212,59 @@ describe("files domain", () => {
       };
 
       const failures = yield* Effect.all([
-        Effect.exit(provideSdk(files.createFolder({}), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(createFolder({}), handler, { accessToken: "token-123" })),
         Effect.exit(
-          provideSdk(files.createFolder({ name: "", parent_id: -1 }), handler, {
+          provideSdk(createFolder({ name: "", parent_id: -1 }), handler, {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideSdk(files.renameFile({ file_id: 0, name: "" }), handler, {
+          provideSdk(renameFile({ file_id: 0, name: "" }), handler, {
             accessToken: "token-123",
           }),
         ),
-        Effect.exit(provideSdk(files.deleteFiles([]), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(files.deleteFiles([0]), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(deleteFiles([]), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(deleteFiles([0]), handler, { accessToken: "token-123" })),
         Effect.exit(
           // @ts-expect-error JavaScript callers can omit the required selection.
-          provideSdk(files.deleteFileSelection({}), handler, { accessToken: "token-123" }),
+          provideSdk(deleteFileSelection({}), handler, { accessToken: "token-123" }),
         ),
-        Effect.exit(provideSdk(files.moveFiles([], -1), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(moveFiles([], -1), handler, { accessToken: "token-123" })),
         Effect.exit(
           // @ts-expect-error JavaScript callers can omit the required selection.
-          provideSdk(files.moveFileSelection({}, 0), handler, { accessToken: "token-123" }),
+          provideSdk(moveFileSelection({}, 0), handler, { accessToken: "token-123" }),
         ),
         Effect.exit(
-          provideSdk(files.setStartFrom({ file_id: 0, time: -1 }), handler, {
+          provideSdk(setStartFrom({ file_id: 0, time: -1 }), handler, {
             accessToken: "token-123",
           }),
         ),
-        Effect.exit(provideSdk(files.resetStartFrom(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(files.convertFileToMp4(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(files.deleteFileMp4(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(files.putMp4ToMyFiles(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(files.convertFilesToMp4([]), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(resetStartFrom(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(convertFileToMp4(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(deleteFileMp4(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(putMp4ToMyFiles(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(convertFilesToMp4([]), handler, { accessToken: "token-123" })),
         Effect.exit(
           // @ts-expect-error JavaScript callers can omit the required selection.
-          provideSdk(files.convertFileSelectionToMp4({}), handler, { accessToken: "token-123" }),
+          provideSdk(convertFileSelectionToMp4({}), handler, { accessToken: "token-123" }),
         ),
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can omit the required selection.
-            files.setFilesWatchStatus({ watched: true }),
+            setFilesWatchStatus({ watched: true }),
             handler,
             { accessToken: "token-123" },
           ),
         ),
         Effect.exit(
-          provideSdk(files.extractFiles({ ids: [9], password: "" }), handler, {
+          provideSdk(extractFiles({ ids: [9], password: "" }), handler, {
             accessToken: "token-123",
           }),
         ),
-        Effect.exit(
-          provideSdk(files.deleteFileExtraction(0), handler, { accessToken: "token-123" }),
-        ),
+        Effect.exit(provideSdk(deleteFileExtraction(0), handler, { accessToken: "token-123" })),
         Effect.exit(
           provideSdk(
-            files.uploadFile({
+            uploadFile({
               file: new Blob(["hello"]),
               fileName: "",
               parentId: -1,
@@ -1228,7 +1275,7 @@ describe("files domain", () => {
         ),
         Effect.exit(
           provideSdk(
-            files.uploadFile(
+            uploadFile(
               { file: new Blob(["hello"]) },
               {
                 oauthToken: "",
@@ -1249,7 +1296,7 @@ describe("files domain", () => {
       const descriptorFailure = expectFailure(
         yield* Effect.exit(
           provideConfig(
-            files.createFileUploadRequest({
+            createFileUploadRequest({
               file: new Blob(["hello"]),
               fileName: "",
             }),
@@ -1273,25 +1320,25 @@ describe("files domain", () => {
       };
 
       const failures = yield* Effect.all([
-        Effect.exit(provideSdk(files.queryFiles(-1), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(queryFiles(-1), handler, { accessToken: "token-123" })),
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can supply excess query properties.
-            files.queryFiles(0, { unexpected: true }),
+            queryFiles(0, { unexpected: true }),
             handler,
             { accessToken: "token-123" },
           ),
         ),
-        Effect.exit(provideSdk(files.continueFiles(""), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(continueFiles(""), handler, { accessToken: "token-123" })),
         Effect.exit(
-          provideSdk(files.continueFiles("cursor", { per_page: 0 }), handler, {
+          provideSdk(continueFiles("cursor", { per_page: 0 }), handler, {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can supply non-numeric file IDs.
-            files.getFile({ id: "1/../../account/info" }),
+            getFile({ id: "1/../../account/info" }),
             handler,
             { accessToken: "token-123" },
           ),
@@ -1299,38 +1346,36 @@ describe("files domain", () => {
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can supply null query values.
-            files.getFile({ id: 9, query: null }),
+            getFile({ id: 9, query: null }),
             handler,
             { accessToken: "token-123" },
           ),
         ),
-        Effect.exit(provideSdk(files.continueSearch(""), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(continueSearch(""), handler, { accessToken: "token-123" })),
         Effect.exit(
-          provideSdk(files.continueSearch("cursor", { per_page: 0 }), handler, {
+          provideSdk(continueSearch("cursor", { per_page: 0 }), handler, {
             accessToken: "token-123",
           }),
         ),
-        Effect.exit(provideSdk(files.getStartFrom(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(files.getDownloadUrl(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(files.listFileSubtitles(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(getStartFrom(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(getDownloadUrl(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(listFileSubtitles(0), handler, { accessToken: "token-123" })),
         Effect.exit(
-          provideSdk(files.listFileSubtitles(9, { languages: [] }), handler, {
+          provideSdk(listFileSubtitles(9, { languages: [] }), handler, {
             accessToken: "token-123",
           }),
         ),
-        Effect.exit(provideSdk(files.getMp4Status(0), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(files.findNextFile(0, "VIDEO"), handler, { accessToken: "token-123" }),
-        ),
+        Effect.exit(provideSdk(getMp4Status(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(findNextFile(0, "VIDEO"), handler, { accessToken: "token-123" })),
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can supply unknown file types.
-            files.findNextFile(9, "MOVIE"),
+            findNextFile(9, "MOVIE"),
             handler,
             { accessToken: "token-123" },
           ),
         ),
-        Effect.exit(provideSdk(files.findNextVideo(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(findNextVideo(0), handler, { accessToken: "token-123" })),
       ]);
 
       for (const exit of failures) {
@@ -1344,16 +1389,14 @@ describe("files domain", () => {
   it.effect("covers playback, subtitle, conversion, extraction, and next-file helpers", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(
-          files.getStartFrom(9),
-          () => jsonResponse({ start_from: 42, status: "OK" }),
-          { accessToken: "token-123" },
-        ),
+        yield* provideSdk(getStartFrom(9), () => jsonResponse({ start_from: 42, status: "OK" }), {
+          accessToken: "token-123",
+        }),
       ).toBe(42);
 
       expect(
         yield* provideSdk(
-          files.getDownloadUrl(9),
+          getDownloadUrl(9),
           () => jsonResponse({ status: "OK", url: "https://download.put.io/file" }),
           { accessToken: "token-123" },
         ),
@@ -1361,7 +1404,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.listFileSubtitles(9, {
+          listFileSubtitles(9, {
             languages: ["en", "tr"],
           }),
           (request) => {
@@ -1388,7 +1431,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.setStartFrom({
+          setStartFrom({
             file_id: 9,
             time: 12.5,
           }),
@@ -1405,7 +1448,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.resetStartFrom(9),
+          resetStartFrom(9),
           (request) => {
             expect(request.method).toBe("POST");
             expect(request.url).toBe("https://api.put.io/v2/files/9/start-from/delete");
@@ -1420,7 +1463,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.getMp4Status(9),
+          getMp4Status(9),
           () =>
             jsonResponse({ mp4: { id: 9, percent_done: 25, status: "CONVERTING" }, status: "OK" }),
           { accessToken: "token-123" },
@@ -1429,7 +1472,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.getMp4Status(9),
+          getMp4Status(9),
           () => jsonResponse({ mp4: { id: 9, status: "IN_QUEUE" }, status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -1437,14 +1480,14 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.convertFileToMp4(9),
+          convertFileToMp4(9),
           () => jsonResponse({ mp4: { id: 9, status: "NOT_AVAILABLE" }, status: "OK" }),
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ status: "NOT_AVAILABLE" });
 
       yield* provideSdk(
-        files.deleteFileMp4(9),
+        deleteFileMp4(9),
         (request) => {
           expect(request.method).toBe("DELETE");
           expect(new URL(request.url).pathname).toBe("/v2/files/9/mp4");
@@ -1455,7 +1498,7 @@ describe("files domain", () => {
       );
 
       yield* provideSdk(
-        files.putMp4ToMyFiles(9),
+        putMp4ToMyFiles(9),
         (request) => {
           expect(request.method).toBe("GET");
           expect(new URL(request.url).pathname).toBe("/v2/files/9/put-mp4-to-my-folders");
@@ -1467,7 +1510,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.convertFilesToMp4([9, 10]),
+          convertFilesToMp4([9, 10]),
           (request) => {
             expect(getFormBody(request).get("file_ids")).toBe("9,10");
 
@@ -1479,7 +1522,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.convertFileSelectionToMp4({
+          convertFileSelectionToMp4({
             cursor: "cursor-1",
             ids: [9],
           }),
@@ -1496,7 +1539,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.listActiveMp4Conversions(),
+          listActiveMp4Conversions(),
           () =>
             jsonResponse({
               mp4s: [{ id: 9, name: "SDK File", percent_done: 50, status: "CONVERTING" }],
@@ -1506,7 +1549,7 @@ describe("files domain", () => {
       ).toHaveLength(1);
 
       yield* provideSdk(
-        files.setFilesWatchStatus({
+        setFilesWatchStatus({
           cursor: "cursor-1",
           ids: [9],
           watched: true,
@@ -1523,7 +1566,7 @@ describe("files domain", () => {
       );
 
       yield* provideSdk(
-        files.setFilesWatchStatus({
+        setFilesWatchStatus({
           ids: [9],
           watched: false,
         }),
@@ -1539,7 +1582,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.extractFiles({
+          extractFiles({
             ids: [9],
             password: "secret",
           }),
@@ -1568,7 +1611,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.listFileExtractions(),
+          listFileExtractions(),
           () =>
             jsonResponse({
               extractions: [
@@ -1588,7 +1631,7 @@ describe("files domain", () => {
       ).toHaveLength(1);
 
       yield* provideSdk(
-        files.deleteFileExtraction(1),
+        deleteFileExtraction(1),
         (request) => {
           expect(request.method).toBe("DELETE");
           expect(new URL(request.url).pathname).toBe("/v2/files/extract/1");
@@ -1600,7 +1643,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.findNextFile(9, "VIDEO"),
+          findNextFile(9, "VIDEO"),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/files/9/next-file?file_type=VIDEO");
 
@@ -1615,7 +1658,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.findNextVideo(9),
+          findNextVideo(9),
           () =>
             jsonResponse({
               next_video: { id: 11, name: "Next Video", parent_id: 0 },
@@ -1629,7 +1672,7 @@ describe("files domain", () => {
 
   it.effect("covers upload helpers and upload result validation", () =>
     Effect.gen(function* () {
-      const uploadFormData = files.createFileUploadFormData({
+      const uploadFormData = createFileUploadFormData({
         file: new Blob(["hello"], { type: "text/plain" }),
         fileName: "hello.txt",
         parentId: 7,
@@ -1640,7 +1683,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.uploadFile({
+          uploadFile({
             file: new Blob(["hello"], { type: "text/plain" }),
             fileName: "hello.txt",
             parentId: 7,
@@ -1669,7 +1712,7 @@ describe("files domain", () => {
 
       expect(
         yield* provideSdk(
-          files.uploadFile(
+          uploadFile(
             {
               file: new Blob(["hello"], { type: "text/plain" }),
             },
@@ -1704,7 +1747,7 @@ describe("files domain", () => {
 
       const emptyUpload = yield* Effect.exit(
         provideSdk(
-          files.uploadFile({
+          uploadFile({
             file: new Blob(["hello"], { type: "text/plain" }),
           }),
           () =>
@@ -1729,7 +1772,7 @@ describe("files domain", () => {
 
       const failures = yield* Effect.forEach([wiped, Redacted.make("")], (accessToken) =>
         Effect.exit(
-          files.createFileUploadRequest({ file: new Blob(["hello"]) }).pipe(
+          createFileUploadRequest({ file: new Blob(["hello"]) }).pipe(
             Effect.provideService(PutioSdkConfig, {
               ...normalizePutioSdkOptions({}),
               accessToken,
@@ -1745,11 +1788,9 @@ describe("files domain", () => {
   );
 
   it("keeps the broad file type for an optional or widened file query", () => {
-    expectTypeOf<Effect.Success<ReturnType<typeof get>>>().toEqualTypeOf<files.FileBroad>();
-    expectTypeOf<Effect.Success<ReturnType<typeof getChild>>>().toEqualTypeOf<files.FileBroad>();
-    expectTypeOf<Effect.Error<ReturnType<typeof get>>>().toEqualTypeOf<files.GetFileError>();
-    expectTypeOf<
-      Effect.Error<ReturnType<typeof getChild>>
-    >().toEqualTypeOf<files.GetFileChildError>();
+    expectTypeOf<Effect.Success<ReturnType<typeof get>>>().toEqualTypeOf<FileBroad>();
+    expectTypeOf<Effect.Success<ReturnType<typeof getChild>>>().toEqualTypeOf<FileBroad>();
+    expectTypeOf<Effect.Error<ReturnType<typeof get>>>().toEqualTypeOf<GetFileError>();
+    expectTypeOf<Effect.Error<ReturnType<typeof getChild>>>().toEqualTypeOf<GetFileChildError>();
   });
 });

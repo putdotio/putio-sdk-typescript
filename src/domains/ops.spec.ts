@@ -5,12 +5,6 @@ import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
 import type { PutioSdkContext } from "../core/http.js";
 
-import * as oauth from "./oauth.js";
-import * as rss from "./rss.js";
-import * as sharing from "./sharing.js";
-import * as transfers from "./transfers.js";
-import * as trash from "./trash.js";
-import * as zips from "./zips.js";
 import {
   arrayBufferResponse,
   expectFailure,
@@ -19,6 +13,66 @@ import {
   jsonResponse,
   provideSdk,
 } from "../../test/support/sdk-test.js";
+import {
+  buildOAuthAppIconRequest,
+  buildOAuthAuthorizeUrl,
+  createOAuthApp,
+  deleteOAuthApp,
+  getOAuthApp,
+  getPopularOAuthApps,
+  queryOAuthApps,
+  regenerateOAuthAppToken,
+  setOAuthAppIcon,
+  updateOAuthApp,
+} from "./oauth.js";
+import {
+  clearRssFeedLogs,
+  createRssFeed,
+  deleteRssFeed,
+  getRssFeed,
+  listRssFeedItems,
+  listRssFeeds,
+  pauseRssFeed,
+  resumeRssFeed,
+  retryAllRssFeedItems,
+  retryRssFeedItem,
+  updateRssFeed,
+} from "./rss.js";
+import {
+  cloneSharedFiles,
+  continuePublicShareFiles,
+  createPublicShare,
+  deletePublicShare,
+  getPublicShare,
+  getPublicShareFileUrl,
+  getSharedWith,
+  getSharingCloneInfo,
+  listPublicShareFiles,
+  listPublicShares,
+  listSharedFiles,
+  shareFiles,
+  unshareFile,
+} from "./sharing.js";
+import {
+  addManyTransfers,
+  addTransfer,
+  addTransferTrackers,
+  cancelTransfers,
+  cleanTransfers,
+  continueTransfers,
+  countTransfers,
+  getTransfer,
+  getTransferInfo,
+  getTransferTorrent,
+  listTransfers,
+  reannounceTransfer,
+  removeTransfers,
+  retryTransfer,
+  stopTransferRecording,
+} from "./transfers.js";
+import type { TransfersListQuery } from "./transfers.js";
+import { continueTrash, deleteTrash, emptyTrash, listTrash, restoreTrash } from "./trash.js";
+import { cancelZip, createZip, getZip, listZips } from "./zips.js";
 
 const sharedFile = {
   content_type: null,
@@ -109,7 +163,7 @@ const badCursorFailure = <A, E>(effect: Effect.Effect<A, E, PutioSdkContext>) =>
 
 const publicShare = (fileType: string) =>
   provideSdk(
-    sharing.getPublicShare(),
+    getPublicShare(),
     () =>
       jsonResponse({
         public_share: {
@@ -128,7 +182,7 @@ const publicShare = (fileType: string) =>
 
 const listTrashWithSize = (trashSize: string) =>
   provideSdk(
-    trash.listTrash(),
+    listTrash(),
     () =>
       new Response(`{"cursor":null,"files":[],"status":"OK","total":0,"trash_size":${trashSize}}`, {
         headers: { "content-type": "application/json" },
@@ -138,18 +192,18 @@ const listTrashWithSize = (trashSize: string) =>
 
 describe("operational domain boundaries", () => {
   const okRoutes: ReadonlyArray<
-    readonly [string, string, Effect.Effect<unknown, unknown, PutioSdkContext>]
+    readonly [string, string, Effect.Effect<unknown, { readonly _tag: string }, PutioSdkContext>]
   > = [
-    ["POST", "/v2/rss/1/pause", rss.pauseRssFeed(1)],
-    ["POST", "/v2/rss/1/resume", rss.resumeRssFeed(1)],
-    ["POST", "/v2/rss/1/delete", rss.deleteRssFeed(1)],
-    ["POST", "/v2/rss/1/clear-log", rss.clearRssFeedLogs(1)],
-    ["POST", "/v2/rss/1/items/2/retry", rss.retryRssFeedItem(1, 2)],
-    ["POST", "/v2/rss/1/retry-all", rss.retryAllRssFeedItems(1)],
-    ["POST", "/v2/oauth/apps/9/delete", oauth.deleteOAuthApp(9)],
-    ["DELETE", "/v2/public_share/1", sharing.deletePublicShare(1)],
-    ["POST", "/v2/trash/empty", trash.emptyTrash()],
-    ["GET", "/v2/zips/9/cancel", zips.cancelZip(9)],
+    ["POST", "/v2/rss/1/pause", pauseRssFeed(1)],
+    ["POST", "/v2/rss/1/resume", resumeRssFeed(1)],
+    ["POST", "/v2/rss/1/delete", deleteRssFeed(1)],
+    ["POST", "/v2/rss/1/clear-log", clearRssFeedLogs(1)],
+    ["POST", "/v2/rss/1/items/2/retry", retryRssFeedItem(1, 2)],
+    ["POST", "/v2/rss/1/retry-all", retryAllRssFeedItems(1)],
+    ["POST", "/v2/oauth/apps/9/delete", deleteOAuthApp(9)],
+    ["DELETE", "/v2/public_share/1", deletePublicShare(1)],
+    ["POST", "/v2/trash/empty", emptyTrash()],
+    ["GET", "/v2/zips/9/cancel", cancelZip(9)],
   ];
 
   it.effect.each(okRoutes)("sends an OK-only operation to %s %s", ([method, path, effect]) =>
@@ -168,22 +222,20 @@ describe("operational domain boundaries", () => {
   it.effect("covers rss endpoints", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(
-          rss.listRssFeeds(),
-          () => jsonResponse({ feeds: [rssFeed], status: "OK" }),
-          { accessToken: "token-123" },
-        ),
+        yield* provideSdk(listRssFeeds(), () => jsonResponse({ feeds: [rssFeed], status: "OK" }), {
+          accessToken: "token-123",
+        }),
       ).toHaveLength(1);
 
       expect(
-        yield* provideSdk(rss.getRssFeed(1), () => jsonResponse({ feed: rssFeed, status: "OK" }), {
+        yield* provideSdk(getRssFeed(1), () => jsonResponse({ feed: rssFeed, status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toMatchObject({ id: 1 });
 
       expect(
         yield* provideSdk(
-          rss.createRssFeed({
+          createRssFeed({
             delete_old_files: true,
             keyword: null,
             parent_dir_id: "newf",
@@ -205,7 +257,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          rss.createRssFeed({
+          createRssFeed({
             delete_old_files: false,
             dont_process_whole_feed: false,
             rss_source_url: "https://example.com/feed.xml",
@@ -224,7 +276,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          rss.updateRssFeed(1, {
+          updateRssFeed(1, {
             delete_old_files: false,
             dont_process_whole_feed: true,
             rss_source_url: "https://example.com/feed.xml",
@@ -245,7 +297,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          rss.updateRssFeed(1, {
+          updateRssFeed(1, {
             delete_old_files: true,
             dont_process_whole_feed: false,
             rss_source_url: "https://example.com/feed.xml",
@@ -264,7 +316,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          rss.listRssFeedItems(1),
+          listRssFeedItems(1),
           () =>
             jsonResponse({
               feed: rssFeed,
@@ -303,15 +355,15 @@ describe("operational domain boundaries", () => {
       };
 
       const failures = yield* Effect.all([
-        Effect.exit(provideSdk(rss.getRssFeed(0), handler)),
+        Effect.exit(provideSdk(getRssFeed(0), handler)),
         // @ts-expect-error JavaScript callers can provide null instead of feed parameters.
-        Effect.exit(provideSdk(rss.createRssFeed(null), handler)),
-        Effect.exit(provideSdk(rss.createRssFeed({ ...validParams, rss_source_url: "" }), handler)),
-        Effect.exit(provideSdk(rss.createRssFeed({ ...validParams, title: "" }), handler)),
-        Effect.exit(provideSdk(rss.createRssFeed({ ...validParams, parent_dir_id: -1 }), handler)),
+        Effect.exit(provideSdk(createRssFeed(null), handler)),
+        Effect.exit(provideSdk(createRssFeed({ ...validParams, rss_source_url: "" }), handler)),
+        Effect.exit(provideSdk(createRssFeed({ ...validParams, title: "" }), handler)),
+        Effect.exit(provideSdk(createRssFeed({ ...validParams, parent_dir_id: -1 }), handler)),
         Effect.exit(
           provideSdk(
-            rss.createRssFeed({
+            createRssFeed({
               ...validParams,
               // @ts-expect-error JavaScript callers can provide non-boolean flags.
               delete_old_files: "yes",
@@ -319,17 +371,17 @@ describe("operational domain boundaries", () => {
             handler,
           ),
         ),
-        Effect.exit(provideSdk(rss.updateRssFeed(0, validParams), handler)),
+        Effect.exit(provideSdk(updateRssFeed(0, validParams), handler)),
         // @ts-expect-error JavaScript callers can provide null instead of feed parameters.
-        Effect.exit(provideSdk(rss.updateRssFeed(1, null), handler)),
-        Effect.exit(provideSdk(rss.pauseRssFeed(0), handler)),
-        Effect.exit(provideSdk(rss.resumeRssFeed(0), handler)),
-        Effect.exit(provideSdk(rss.deleteRssFeed(0), handler)),
-        Effect.exit(provideSdk(rss.listRssFeedItems(0), handler)),
-        Effect.exit(provideSdk(rss.clearRssFeedLogs(0), handler)),
-        Effect.exit(provideSdk(rss.retryRssFeedItem(0, 1), handler)),
-        Effect.exit(provideSdk(rss.retryRssFeedItem(1, 0), handler)),
-        Effect.exit(provideSdk(rss.retryAllRssFeedItems(0), handler)),
+        Effect.exit(provideSdk(updateRssFeed(1, null), handler)),
+        Effect.exit(provideSdk(pauseRssFeed(0), handler)),
+        Effect.exit(provideSdk(resumeRssFeed(0), handler)),
+        Effect.exit(provideSdk(deleteRssFeed(0), handler)),
+        Effect.exit(provideSdk(listRssFeedItems(0), handler)),
+        Effect.exit(provideSdk(clearRssFeedLogs(0), handler)),
+        Effect.exit(provideSdk(retryRssFeedItem(0, 1), handler)),
+        Effect.exit(provideSdk(retryRssFeedItem(1, 0), handler)),
+        Effect.exit(provideSdk(retryAllRssFeedItems(0), handler)),
       ]);
 
       for (const exit of failures) {
@@ -343,7 +395,7 @@ describe("operational domain boundaries", () => {
   it.effect("covers oauth endpoints and URL helpers", () =>
     Effect.gen(function* () {
       expect(
-        oauth.buildOAuthAuthorizeUrl({
+        buildOAuthAuthorizeUrl({
           oauthToken: "token-123",
           query: { redirect_uri: "https://example.com/callback" },
         }),
@@ -352,7 +404,7 @@ describe("operational domain boundaries", () => {
       );
 
       expect(
-        oauth.buildOAuthAppIconRequest({
+        buildOAuthAppIconRequest({
           id: 9,
           oauthToken: "token-123",
         }),
@@ -366,7 +418,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          oauth.queryOAuthApps(),
+          queryOAuthApps(),
           () =>
             jsonResponse({
               apps: [
@@ -390,7 +442,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          oauth.getOAuthApp(9, { edit: true }),
+          getOAuthApp(9, { edit: true }),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/oauth/apps/9/edit");
 
@@ -415,7 +467,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          oauth.getOAuthApp(9),
+          getOAuthApp(9),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/oauth/apps/9");
 
@@ -439,7 +491,7 @@ describe("operational domain boundaries", () => {
       ).toMatchObject({ token: "token-123" });
 
       yield* provideSdk(
-        oauth.setOAuthAppIcon(9, {
+        setOAuthAppIcon(9, {
           icon: new Blob(["icon"], { type: "image/png" }),
         }),
         (request) => {
@@ -452,7 +504,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          oauth.createOAuthApp({
+          createOAuthApp({
             callback: "https://example.com/callback",
             description: "SDK app test",
             hidden: true,
@@ -486,7 +538,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          oauth.updateOAuthApp({
+          updateOAuthApp({
             callback: "https://example.com/callback",
             description: "Updated SDK app",
             id: 9,
@@ -515,7 +567,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          oauth.regenerateOAuthAppToken(9),
+          regenerateOAuthAppToken(9),
           () => jsonResponse({ access_token: "new-token", status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -523,7 +575,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          oauth.getPopularOAuthApps(),
+          getPopularOAuthApps(),
           () =>
             jsonResponse({
               apps: [
@@ -564,51 +616,40 @@ describe("operational domain boundaries", () => {
       };
 
       const failures = yield* Effect.all([
-        Effect.exit(provideSdk(oauth.getOAuthApp(0), handler)),
+        Effect.exit(provideSdk(getOAuthApp(0), handler)),
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can provide invalid option values.
-            oauth.getOAuthApp(1, { edit: "yes" }),
+            getOAuthApp(1, { edit: "yes" }),
             handler,
           ),
         ),
         Effect.exit(
           provideSdk(
-            oauth.setOAuthAppIcon(0, { icon: new Blob(["icon"], { type: "image/png" }) }),
+            setOAuthAppIcon(0, { icon: new Blob(["icon"], { type: "image/png" }) }),
             handler,
           ),
         ),
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can provide non-Blob icon values.
-            oauth.setOAuthAppIcon(1, { icon: "icon" }),
+            setOAuthAppIcon(1, { icon: "icon" }),
             handler,
           ),
         ),
+        Effect.exit(provideSdk(createOAuthApp({ ...validCreateInput, name: "app" }), handler)),
         Effect.exit(
-          provideSdk(oauth.createOAuthApp({ ...validCreateInput, name: "app" }), handler),
+          provideSdk(createOAuthApp({ ...validCreateInput, description: "too short" }), handler),
+        ),
+        Effect.exit(
+          provideSdk(createOAuthApp({ ...validCreateInput, website: "x".repeat(256) }), handler),
+        ),
+        Effect.exit(
+          provideSdk(createOAuthApp({ ...validCreateInput, callback: "x".repeat(256) }), handler),
         ),
         Effect.exit(
           provideSdk(
-            oauth.createOAuthApp({ ...validCreateInput, description: "too short" }),
-            handler,
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            oauth.createOAuthApp({ ...validCreateInput, website: "x".repeat(256) }),
-            handler,
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            oauth.createOAuthApp({ ...validCreateInput, callback: "x".repeat(256) }),
-            handler,
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            oauth.updateOAuthApp({
+            updateOAuthApp({
               callback: validCreateInput.callback,
               description: "too short",
               id: 1,
@@ -617,8 +658,8 @@ describe("operational domain boundaries", () => {
             handler,
           ),
         ),
-        Effect.exit(provideSdk(oauth.deleteOAuthApp(0), handler)),
-        Effect.exit(provideSdk(oauth.regenerateOAuthAppToken(0), handler)),
+        Effect.exit(provideSdk(deleteOAuthApp(0), handler)),
+        Effect.exit(provideSdk(regenerateOAuthAppToken(0), handler)),
       ]);
 
       for (const exit of failures) {
@@ -633,7 +674,7 @@ describe("operational domain boundaries", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          sharing.cloneSharedFiles({ ids: [7] }),
+          cloneSharedFiles({ ids: [7] }),
           (request) => {
             expect(getFormBody(request).get("file_ids")).toBe("7");
             expect(getFormBody(request).get("parent_id")).toBe("0");
@@ -646,7 +687,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          sharing.cloneSharedFiles({
+          cloneSharedFiles({
             cursor: "cursor-1",
             ids: [7],
             parentId: 5,
@@ -665,7 +706,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          sharing.getSharingCloneInfo(10),
+          getSharingCloneInfo(10),
           () => jsonResponse({ shared_file_clone_status: "DONE", status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -673,7 +714,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          sharing.shareFiles({
+          shareFiles({
             ids: [7],
             target: {
               type: "everyone",
@@ -690,7 +731,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          sharing.shareFiles({
+          shareFiles({
             cursor: "cursor-1",
             ids: [7],
             target: {
@@ -712,7 +753,7 @@ describe("operational domain boundaries", () => {
 
       const emptyFriendsExit = yield* Effect.exit(
         provideSdk(
-          sharing.shareFiles({
+          shareFiles({
             ids: [7],
             target: {
               friendNames: [],
@@ -730,7 +771,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          sharing.listSharedFiles(),
+          listSharedFiles(),
           () =>
             jsonResponse({
               shared: [{ ...sharedFile, shared_with: "everyone" }],
@@ -742,7 +783,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          sharing.getSharedWith(7),
+          getSharedWith(7),
           () =>
             jsonResponse({
               share_type: "friends",
@@ -756,7 +797,7 @@ describe("operational domain boundaries", () => {
       ).toMatchObject({ share_type: "friends" });
 
       yield* provideSdk(
-        sharing.unshareFile({
+        unshareFile({
           fileId: 7,
         }),
         (request) => {
@@ -768,7 +809,7 @@ describe("operational domain boundaries", () => {
       );
 
       yield* provideSdk(
-        sharing.unshareFile({
+        unshareFile({
           fileId: 7,
           shares: [1, "everyone"],
         }),
@@ -782,7 +823,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          sharing.createPublicShare(7),
+          createPublicShare(7),
           () =>
             jsonResponse({
               public_share: {
@@ -806,7 +847,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          sharing.listPublicShares(),
+          listPublicShares(),
           () =>
             jsonResponse({
               public_shares: [
@@ -832,7 +873,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          sharing.getPublicShare(),
+          getPublicShare(),
           () =>
             jsonResponse({
               public_share: {
@@ -856,7 +897,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          sharing.listPublicShareFiles({
+          listPublicShareFiles({
             parent_id: 7,
             total: 1,
           }),
@@ -880,7 +921,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          sharing.continuePublicShareFiles("cursor-1", { per_page: 2 }),
+          continuePublicShareFiles("cursor-1", { per_page: 2 }),
           (request) => {
             expect(request.url).toBe(
               "https://api.put.io/v2/public_share/files/list/continue?per_page=2",
@@ -901,7 +942,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          sharing.getPublicShareFileUrl(7),
+          getPublicShareFileUrl(7),
           () => jsonResponse({ status: "OK", url: "https://download.put.io/public-share" }),
           { accessToken: "token-123" },
         ),
@@ -921,55 +962,49 @@ describe("operational domain boundaries", () => {
 
       const failures = yield* Effect.all([
         // @ts-expect-error JavaScript callers can provide null instead of a request object.
-        Effect.exit(provideSdk(sharing.cloneSharedFiles(null), handler)),
-        Effect.exit(provideSdk(sharing.cloneSharedFiles({ cursor: "" }), handler)),
-        Effect.exit(provideSdk(sharing.cloneSharedFiles({ ids: [0] }), handler)),
-        Effect.exit(provideSdk(sharing.cloneSharedFiles({ ids: [7], parentId: -1 }), handler)),
+        Effect.exit(provideSdk(cloneSharedFiles(null), handler)),
+        Effect.exit(provideSdk(cloneSharedFiles({ cursor: "" }), handler)),
+        Effect.exit(provideSdk(cloneSharedFiles({ ids: [0] }), handler)),
+        Effect.exit(provideSdk(cloneSharedFiles({ ids: [7], parentId: -1 }), handler)),
         // @ts-expect-error A clone needs a cursor or file IDs.
-        Effect.exit(provideSdk(sharing.cloneSharedFiles({}), handler)),
+        Effect.exit(provideSdk(cloneSharedFiles({}), handler)),
         // @ts-expect-error Excluded IDs alone select nothing.
-        Effect.exit(provideSdk(sharing.cloneSharedFiles({ excludeIds: [7] }), handler)),
-        Effect.exit(provideSdk(sharing.cloneSharedFiles({ ids: [] }), handler)),
+        Effect.exit(provideSdk(cloneSharedFiles({ excludeIds: [7] }), handler)),
+        Effect.exit(provideSdk(cloneSharedFiles({ ids: [] }), handler)),
         // @ts-expect-error A share needs a cursor or file IDs.
-        Effect.exit(provideSdk(sharing.shareFiles({ target: { type: "everyone" } }), handler)),
-        Effect.exit(
-          provideSdk(sharing.shareFiles({ ids: [], target: { type: "everyone" } }), handler),
-        ),
+        Effect.exit(provideSdk(shareFiles({ target: { type: "everyone" } }), handler)),
+        Effect.exit(provideSdk(shareFiles({ ids: [], target: { type: "everyone" } }), handler)),
         // @ts-expect-error Public share lists sort by the file sort values.
-        Effect.exit(provideSdk(sharing.listPublicShareFiles({ sort_by: "NEWEST" }), handler)),
+        Effect.exit(provideSdk(listPublicShareFiles({ sort_by: "NEWEST" }), handler)),
         // @ts-expect-error Public share lists sort by the file sort values.
-        Effect.exit(provideSdk(sharing.listPublicShareFiles({ sort: "NEWEST" }), handler)),
-        Effect.exit(provideSdk(sharing.getSharingCloneInfo(0), handler)),
+        Effect.exit(provideSdk(listPublicShareFiles({ sort: "NEWEST" }), handler)),
+        Effect.exit(provideSdk(getSharingCloneInfo(0), handler)),
         // @ts-expect-error JavaScript callers can provide null instead of a request object.
-        Effect.exit(provideSdk(sharing.shareFiles(null), handler)),
-        Effect.exit(
-          provideSdk(sharing.shareFiles({ ids: [0], target: { type: "everyone" } }), handler),
-        ),
+        Effect.exit(provideSdk(shareFiles(null), handler)),
+        Effect.exit(provideSdk(shareFiles({ ids: [0], target: { type: "everyone" } }), handler)),
         Effect.exit(
           provideSdk(
-            sharing.shareFiles({
+            shareFiles({
               ids: [7],
               target: { friendNames: [""], type: "friends" },
             }),
             handler,
           ),
         ),
-        Effect.exit(provideSdk(sharing.getSharedWith(0), handler)),
-        Effect.exit(provideSdk(sharing.unshareFile({ fileId: 0 }), handler)),
-        Effect.exit(provideSdk(sharing.unshareFile({ fileId: 7, shares: [0] }), handler)),
-        Effect.exit(provideSdk(sharing.createPublicShare(0), handler)),
-        Effect.exit(provideSdk(sharing.deletePublicShare(0), handler)),
+        Effect.exit(provideSdk(getSharedWith(0), handler)),
+        Effect.exit(provideSdk(unshareFile({ fileId: 0 }), handler)),
+        Effect.exit(provideSdk(unshareFile({ fileId: 7, shares: [0] }), handler)),
+        Effect.exit(provideSdk(createPublicShare(0), handler)),
+        Effect.exit(provideSdk(deletePublicShare(0), handler)),
         // @ts-expect-error JavaScript callers can provide null instead of a query object.
-        Effect.exit(provideSdk(sharing.listPublicShareFiles(null), handler)),
-        Effect.exit(provideSdk(sharing.listPublicShareFiles({ parent_id: -1 }), handler)),
-        Effect.exit(provideSdk(sharing.listPublicShareFiles({ per_page: 0 }), handler)),
-        Effect.exit(provideSdk(sharing.continuePublicShareFiles(""), handler)),
+        Effect.exit(provideSdk(listPublicShareFiles(null), handler)),
+        Effect.exit(provideSdk(listPublicShareFiles({ parent_id: -1 }), handler)),
+        Effect.exit(provideSdk(listPublicShareFiles({ per_page: 0 }), handler)),
+        Effect.exit(provideSdk(continuePublicShareFiles(""), handler)),
         // @ts-expect-error JavaScript callers can provide null instead of a query object.
-        Effect.exit(provideSdk(sharing.continuePublicShareFiles("cursor", null), handler)),
-        Effect.exit(
-          provideSdk(sharing.continuePublicShareFiles("cursor", { per_page: 0 }), handler),
-        ),
-        Effect.exit(provideSdk(sharing.getPublicShareFileUrl(0), handler)),
+        Effect.exit(provideSdk(continuePublicShareFiles("cursor", null), handler)),
+        Effect.exit(provideSdk(continuePublicShareFiles("cursor", { per_page: 0 }), handler)),
+        Effect.exit(provideSdk(getPublicShareFileUrl(0), handler)),
       ]);
 
       for (const exit of failures) {
@@ -984,7 +1019,7 @@ describe("operational domain boundaries", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          transfers.listTransfers({
+          listTransfers({
             per_page: 2,
           }),
           (request) => {
@@ -1003,7 +1038,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          transfers.continueTransfers("cursor-1", { per_page: 3 }),
+          continueTransfers("cursor-1", { per_page: 3 }),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/transfers/list/continue?per_page=3");
             expect(getFormBody(request).get("cursor")).toBe("cursor-1");
@@ -1019,17 +1054,15 @@ describe("operational domain boundaries", () => {
       ).toMatchObject({ transfers: [expect.objectContaining({ id: 11 })] });
 
       expect(
-        yield* provideSdk(
-          transfers.getTransfer(11),
-          () => jsonResponse({ status: "OK", transfer }),
-          { accessToken: "token-123" },
-        ),
+        yield* provideSdk(getTransfer(11), () => jsonResponse({ status: "OK", transfer }), {
+          accessToken: "token-123",
+        }),
       ).toMatchObject({ id: 11 });
 
       expect(
         Array.from(
           yield* provideSdk(
-            transfers.getTransferTorrent(11),
+            getTransferTorrent(11),
             (request) => {
               expect(request.method).toBe("GET");
               expect(request.url).toBe("https://api.put.io/v2/transfers/11/torrent");
@@ -1042,16 +1075,14 @@ describe("operational domain boundaries", () => {
       ).toEqual([0x64, 0x38, 0x3a]);
 
       expect(
-        yield* provideSdk(
-          transfers.countTransfers(),
-          () => jsonResponse({ count: 3, status: "OK" }),
-          { accessToken: "token-123" },
-        ),
+        yield* provideSdk(countTransfers(), () => jsonResponse({ count: 3, status: "OK" }), {
+          accessToken: "token-123",
+        }),
       ).toBe(3);
 
       expect(
         yield* provideSdk(
-          transfers.getTransferInfo(["https://example.com/a", "https://example.com/b"]),
+          getTransferInfo(["https://example.com/a", "https://example.com/b"]),
           (request) => {
             expect(getFormBody(request).get("urls")).toBe(
               "https://example.com/a\nhttps://example.com/b",
@@ -1077,7 +1108,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          transfers.addTransfer({
+          addTransfer({
             callback_url: "https://example.com/callback",
             save_parent_id: 5,
             url: "https://example.com/file",
@@ -1096,7 +1127,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          transfers.addManyTransfers([
+          addManyTransfers([
             {
               url: "https://example.com/a",
             },
@@ -1125,7 +1156,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          transfers.addTransferTrackers({
+          addTransferTrackers({
             trackers: ["udp://tracker.example:80", "https://tracker.example/announce"],
             transferId: 11,
           }),
@@ -1142,7 +1173,7 @@ describe("operational domain boundaries", () => {
       ).toBeUndefined();
 
       yield* provideSdk(
-        transfers.removeTransfers({ ids: [11, 12] }),
+        removeTransfers({ ids: [11, 12] }),
         (request) => {
           const body = getFormBody(request);
           expect(request.url).toBe("https://api.put.io/v2/transfers/remove");
@@ -1155,7 +1186,7 @@ describe("operational domain boundaries", () => {
       );
 
       yield* provideSdk(
-        transfers.removeTransfers({ filter: "completed" }),
+        removeTransfers({ filter: "completed" }),
         (request) => {
           const body = getFormBody(request);
           expect(body.get("remove_filter")).toBe("completed");
@@ -1167,7 +1198,7 @@ describe("operational domain boundaries", () => {
       );
 
       yield* provideSdk(
-        transfers.removeTransfers({ filter: "all", ids: undefined }),
+        removeTransfers({ filter: "all", ids: undefined }),
         (request) => {
           const body = getFormBody(request);
           expect(body.get("remove_filter")).toBe("all");
@@ -1179,7 +1210,7 @@ describe("operational domain boundaries", () => {
       );
 
       yield* provideSdk(
-        transfers.cancelTransfers([11, 12]),
+        cancelTransfers([11, 12]),
         (request) => {
           expect(getFormBody(request).get("transfer_ids")).toBe("11,12");
 
@@ -1190,7 +1221,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          transfers.cleanTransfers([11]),
+          cleanTransfers([11]),
           (request) => {
             expect(getFormBody(request).get("transfer_ids")).toBe("11");
 
@@ -1202,7 +1233,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          transfers.retryTransfer(11),
+          retryTransfer(11),
           (request) => {
             expect(getFormBody(request).get("id")).toBe("11");
 
@@ -1213,7 +1244,7 @@ describe("operational domain boundaries", () => {
       ).toMatchObject({ id: 11 });
 
       yield* provideSdk(
-        transfers.reannounceTransfer(11),
+        reannounceTransfer(11),
         (request) => {
           expect(getFormBody(request).get("id")).toBe("11");
 
@@ -1223,7 +1254,7 @@ describe("operational domain boundaries", () => {
       );
 
       yield* provideSdk(
-        transfers.stopTransferRecording(11),
+        stopTransferRecording(11),
         (request) => {
           expect(getFormBody(request).get("transfer_id")).toBe("11");
 
@@ -1234,7 +1265,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          trash.listTrash({
+          listTrash({
             per_page: 2,
           }),
           (request) => {
@@ -1271,7 +1302,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          trash.continueTrash("cursor-1", { per_page: 2 }),
+          continueTrash("cursor-1", { per_page: 2 }),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/trash/list/continue?per_page=2");
             expect(getFormBody(request).get("cursor")).toBe("cursor-1");
@@ -1287,7 +1318,7 @@ describe("operational domain boundaries", () => {
       ).toMatchObject({ files: [] });
 
       yield* provideSdk(
-        trash.restoreTrash({
+        restoreTrash({
           file_ids: [1, 2],
         }),
         (request) => {
@@ -1299,7 +1330,7 @@ describe("operational domain boundaries", () => {
       );
 
       yield* provideSdk(
-        trash.deleteTrash({
+        deleteTrash({
           cursor: "cursor-1",
           useCursor: true,
         }),
@@ -1313,7 +1344,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          zips.listZips(),
+          listZips(),
           () =>
             jsonResponse({
               status: "OK",
@@ -1325,7 +1356,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          zips.createZip({
+          createZip({
             cursor: "cursor-1",
             exclude_ids: [2],
             file_ids: [1],
@@ -1344,7 +1375,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          zips.getZip(9),
+          getZip(9),
           () =>
             jsonResponse({
               id: 9,
@@ -1360,7 +1391,7 @@ describe("operational domain boundaries", () => {
 
       expect(
         yield* provideSdk(
-          zips.getZip(9),
+          getZip(9),
           () =>
             jsonResponse({
               id: 9,
@@ -1389,128 +1420,100 @@ describe("operational domain boundaries", () => {
       const failures = yield* Effect.all([
         Effect.exit(
           // @ts-expect-error JavaScript callers can provide null instead of a query object.
-          provideSdk(transfers.listTransfers(null), handler, { accessToken: "token-123" }),
+          provideSdk(listTransfers(null), handler, { accessToken: "token-123" }),
         ),
         Effect.exit(
-          provideSdk(transfers.listTransfers({ per_page: 0 }), handler, {
+          provideSdk(listTransfers({ per_page: 0 }), handler, {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideSdk(transfers.listTransfers({ per_page: 1.5 }), handler, {
+          provideSdk(listTransfers({ per_page: 1.5 }), handler, {
             accessToken: "token-123",
           }),
         ),
-        Effect.exit(
-          provideSdk(transfers.continueTransfers(""), handler, { accessToken: "token-123" }),
-        ),
+        Effect.exit(provideSdk(continueTransfers(""), handler, { accessToken: "token-123" })),
         Effect.exit(
           // @ts-expect-error JavaScript callers can provide null instead of a query object.
-          provideSdk(transfers.continueTransfers("cursor", null), handler, {
+          provideSdk(continueTransfers("cursor", null), handler, {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideSdk(transfers.continueTransfers("cursor", { per_page: 0 }), handler, {
+          provideSdk(continueTransfers("cursor", { per_page: 0 }), handler, {
             accessToken: "token-123",
           }),
         ),
-        Effect.exit(provideSdk(transfers.getTransfer(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(getTransfer(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(getTransferTorrent(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(getTransferInfo([]), handler, { accessToken: "token-123" })),
         Effect.exit(
-          provideSdk(transfers.getTransferTorrent(0), handler, { accessToken: "token-123" }),
+          provideSdk(getTransferInfo(["https://example.com/a\nhttps://example.com/b"]), handler, {
+            accessToken: "token-123",
+          }),
         ),
+        Effect.exit(provideSdk(addTransfer({ url: "" }), handler, { accessToken: "token-123" })),
         Effect.exit(
-          provideSdk(transfers.getTransferInfo([]), handler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(
-          provideSdk(
-            transfers.getTransferInfo(["https://example.com/a\nhttps://example.com/b"]),
-            handler,
-            {
-              accessToken: "token-123",
-            },
-          ),
-        ),
-        Effect.exit(
-          provideSdk(transfers.addTransfer({ url: "" }), handler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(
-          provideSdk(
-            transfers.addTransfer({ save_parent_id: -1, url: "https://example.com" }),
-            handler,
-            {
-              accessToken: "token-123",
-            },
-          ),
+          provideSdk(addTransfer({ save_parent_id: -1, url: "https://example.com" }), handler, {
+            accessToken: "token-123",
+          }),
         ),
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can provide unknown request properties.
-            transfers.addTransfer({ unexpected: true, url: "https://example.com" }),
+            addTransfer({ unexpected: true, url: "https://example.com" }),
             handler,
             { accessToken: "token-123" },
           ),
         ),
+        Effect.exit(provideSdk(addManyTransfers([]), handler, { accessToken: "token-123" })),
         Effect.exit(
-          provideSdk(transfers.addManyTransfers([]), handler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(
-          provideSdk(transfers.addManyTransfers([{ url: "" }]), handler, {
+          provideSdk(addManyTransfers([{ url: "" }]), handler, {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
-          provideSdk(transfers.addTransferTrackers({ trackers: [], transferId: 1 }), handler, {
+          provideSdk(addTransferTrackers({ trackers: [], transferId: 1 }), handler, {
+            accessToken: "token-123",
+          }),
+        ),
+        Effect.exit(
+          provideSdk(addTransferTrackers({ trackers: ["one,two"], transferId: 1 }), handler, {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
           provideSdk(
-            transfers.addTransferTrackers({ trackers: ["one,two"], transferId: 1 }),
-            handler,
-            {
-              accessToken: "token-123",
-            },
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            transfers.addTransferTrackers({ trackers: ["udp://tracker example"], transferId: 1 }),
+            addTransferTrackers({ trackers: ["udp://tracker example"], transferId: 1 }),
             handler,
             { accessToken: "token-123" },
           ),
         ),
+        Effect.exit(provideSdk(cancelTransfers([]), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(cancelTransfers([0]), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(cleanTransfers([-1]), handler, { accessToken: "token-123" })),
         Effect.exit(
-          provideSdk(transfers.cancelTransfers([]), handler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(
-          provideSdk(transfers.cancelTransfers([0]), handler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(
-          provideSdk(transfers.cleanTransfers([-1]), handler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(
-          provideSdk(transfers.removeTransfers({ ids: [] }), handler, {
+          provideSdk(removeTransfers({ ids: [] }), handler, {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can omit both required selectors.
-            transfers.removeTransfers({}),
+            removeTransfers({}),
             handler,
             { accessToken: "token-123" },
           ),
         ),
         Effect.exit(
-          provideSdk(transfers.removeTransfers({ ids: [-1] }), handler, {
+          provideSdk(removeTransfers({ ids: [-1] }), handler, {
             accessToken: "token-123",
           }),
         ),
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can provide both mutually exclusive selectors.
-            transfers.removeTransfers({ filter: "all", ids: [1] }),
+            removeTransfers({ filter: "all", ids: [1] }),
             handler,
             { accessToken: "token-123" },
           ),
@@ -1518,18 +1521,14 @@ describe("operational domain boundaries", () => {
         Effect.exit(
           provideSdk(
             // @ts-expect-error JavaScript callers can provide unsupported filter literals.
-            transfers.removeTransfers({ filter: "pending" }),
+            removeTransfers({ filter: "pending" }),
             handler,
             { accessToken: "token-123" },
           ),
         ),
-        Effect.exit(provideSdk(transfers.retryTransfer(0), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(transfers.reannounceTransfer(0), handler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(
-          provideSdk(transfers.stopTransferRecording(0), handler, { accessToken: "token-123" }),
-        ),
+        Effect.exit(provideSdk(retryTransfer(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(reannounceTransfer(0), handler, { accessToken: "token-123" })),
+        Effect.exit(provideSdk(stopTransferRecording(0), handler, { accessToken: "token-123" })),
       ]);
 
       for (const exit of failures) {
@@ -1552,49 +1551,49 @@ describe("operational domain boundaries", () => {
 
       const failures = yield* Effect.all([
         // @ts-expect-error JavaScript callers can provide null instead of a query object.
-        Effect.exit(provideSdk(trash.listTrash(null), handler)),
-        Effect.exit(provideSdk(trash.listTrash({ per_page: 0 }), handler)),
+        Effect.exit(provideSdk(listTrash(null), handler)),
+        Effect.exit(provideSdk(listTrash({ per_page: 0 }), handler)),
         // @ts-expect-error JavaScript callers can provide unknown query properties.
-        Effect.exit(provideSdk(trash.listTrash({ unexpected: true }), handler)),
-        Effect.exit(provideSdk(trash.continueTrash(""), handler)),
-        Effect.exit(provideSdk(trash.continueTrash("cursor", { per_page: 0 }), handler)),
+        Effect.exit(provideSdk(listTrash({ unexpected: true }), handler)),
+        Effect.exit(provideSdk(continueTrash(""), handler)),
+        Effect.exit(provideSdk(continueTrash("cursor", { per_page: 0 }), handler)),
         // @ts-expect-error JavaScript callers can provide null instead of a query object.
-        Effect.exit(provideSdk(trash.continueTrash("cursor", null), handler)),
+        Effect.exit(provideSdk(continueTrash("cursor", null), handler)),
         // @ts-expect-error JavaScript callers can omit both bulk selectors.
-        Effect.exit(provideSdk(trash.restoreTrash({}), handler)),
-        Effect.exit(provideSdk(trash.restoreTrash({ cursor: "", useCursor: true }), handler)),
-        Effect.exit(provideSdk(trash.restoreTrash({ file_ids: [] }), handler)),
+        Effect.exit(provideSdk(restoreTrash({}), handler)),
+        Effect.exit(provideSdk(restoreTrash({ cursor: "", useCursor: true }), handler)),
+        Effect.exit(provideSdk(restoreTrash({ file_ids: [] }), handler)),
         Effect.exit(
           provideSdk(
             // @ts-expect-error Cursor mode cannot also carry explicit file IDs.
-            trash.restoreTrash({ cursor: "cursor", file_ids: [1], useCursor: true }),
+            restoreTrash({ cursor: "cursor", file_ids: [1], useCursor: true }),
             handler,
           ),
         ),
-        Effect.exit(provideSdk(trash.deleteTrash({ file_ids: [0] }), handler)),
+        Effect.exit(provideSdk(deleteTrash({ file_ids: [0] }), handler)),
         Effect.exit(
           provideSdk(
             // @ts-expect-error File-ID mode cannot also carry a cursor.
-            trash.deleteTrash({ cursor: "cursor", file_ids: [1], useCursor: false }),
+            deleteTrash({ cursor: "cursor", file_ids: [1], useCursor: false }),
             handler,
           ),
         ),
         // @ts-expect-error Cursor selection must opt into cursor serialization.
-        Effect.exit(provideSdk(trash.deleteTrash({ cursor: "cursor" }), handler)),
+        Effect.exit(provideSdk(deleteTrash({ cursor: "cursor" }), handler)),
         // @ts-expect-error JavaScript callers can provide null instead of a request object.
-        Effect.exit(provideSdk(zips.createZip(null), handler)),
+        Effect.exit(provideSdk(createZip(null), handler)),
         // @ts-expect-error A zip needs a cursor or file IDs.
-        Effect.exit(provideSdk(zips.createZip({}), handler)),
+        Effect.exit(provideSdk(createZip({}), handler)),
         // @ts-expect-error Excluded IDs alone select nothing.
-        Effect.exit(provideSdk(zips.createZip({ exclude_ids: [7] }), handler)),
-        Effect.exit(provideSdk(zips.createZip({ cursor: "" }), handler)),
-        Effect.exit(provideSdk(zips.createZip({ file_ids: [] }), handler)),
-        Effect.exit(provideSdk(zips.createZip({ file_ids: [0] }), handler)),
-        Effect.exit(provideSdk(zips.createZip({ cursor: "cursor", exclude_ids: [0] }), handler)),
+        Effect.exit(provideSdk(createZip({ exclude_ids: [7] }), handler)),
+        Effect.exit(provideSdk(createZip({ cursor: "" }), handler)),
+        Effect.exit(provideSdk(createZip({ file_ids: [] }), handler)),
+        Effect.exit(provideSdk(createZip({ file_ids: [0] }), handler)),
+        Effect.exit(provideSdk(createZip({ cursor: "cursor", exclude_ids: [0] }), handler)),
         // @ts-expect-error JavaScript callers can provide unknown request properties.
-        Effect.exit(provideSdk(zips.createZip({ file_ids: [1], unexpected: true }), handler)),
-        Effect.exit(provideSdk(zips.getZip(0), handler)),
-        Effect.exit(provideSdk(zips.cancelZip(0), handler)),
+        Effect.exit(provideSdk(createZip({ file_ids: [1], unexpected: true }), handler)),
+        Effect.exit(provideSdk(getZip(0), handler)),
+        Effect.exit(provideSdk(cancelZip(0), handler)),
       ]);
 
       for (const exit of failures) {
@@ -1608,8 +1607,8 @@ describe("operational domain boundaries", () => {
   it.effect("names continue failures after the continue operation", () =>
     Effect.gen(function* () {
       const failures = {
-        transfers: yield* badCursorFailure(transfers.continueTransfers("cursor-1")),
-        trash: yield* badCursorFailure(trash.continueTrash("cursor-1")),
+        transfers: yield* badCursorFailure(continueTransfers("cursor-1")),
+        trash: yield* badCursorFailure(continueTrash("cursor-1")),
       };
 
       for (const [domain, failure] of Object.entries(failures)) {
@@ -1622,7 +1621,7 @@ describe("operational domain boundaries", () => {
   it.effect("requires the cursor and total a paged transfer list returns", () =>
     Effect.gen(function* () {
       const paged = yield* provideSdk(
-        transfers.listTransfers({ per_page: 2 }),
+        listTransfers({ per_page: 2 }),
         () => jsonResponse({ cursor: null, status: "OK", total: 1, transfers: [transfer] }),
         { accessToken: "token-123" },
       );
@@ -1632,7 +1631,7 @@ describe("operational domain boundaries", () => {
       expect(paged.total).toBe(1);
 
       const unpaged = yield* provideSdk(
-        transfers.listTransfers(),
+        listTransfers(),
         () => jsonResponse({ status: "OK", transfers: [transfer] }),
         { accessToken: "token-123" },
       );
@@ -1640,16 +1639,16 @@ describe("operational domain boundaries", () => {
       expectTypeOf(unpaged.total).toEqualTypeOf<number | undefined>();
       expect(unpaged.transfers).toHaveLength(1);
 
-      const widenedQuery: transfers.TransfersListQuery = {};
+      const widenedQuery: TransfersListQuery = {};
 
-      expectTypeOf(transfers.listTransfers(widenedQuery)).toEqualTypeOf(transfers.listTransfers());
+      expectTypeOf(listTransfers(widenedQuery)).toEqualTypeOf(listTransfers());
 
       for (const [body, field] of [
         [{ status: "OK", total: 1, transfers: [transfer] }, "cursor"],
         [{ cursor: null, status: "OK", transfers: [transfer] }, "total"],
       ] as const) {
         const exit = yield* Effect.exit(
-          provideSdk(transfers.listTransfers({ per_page: 2 }), () => jsonResponse(body), {
+          provideSdk(listTransfers({ per_page: 2 }), () => jsonResponse(body), {
             accessToken: "token-123",
           }),
         );
@@ -1665,7 +1664,7 @@ describe("operational domain boundaries", () => {
   it.effect("requires the breadcrumbs a public share list asked for", () =>
     Effect.gen(function* () {
       const listing = yield* provideSdk(
-        sharing.listPublicShareFiles({ breadcrumbs: 1 }),
+        listPublicShareFiles({ breadcrumbs: 1 }),
         () =>
           jsonResponse({
             breadcrumbs: [[7, "Shared"]],
@@ -1682,7 +1681,7 @@ describe("operational domain boundaries", () => {
 
       const exit = yield* Effect.exit(
         provideSdk(
-          sharing.listPublicShareFiles({ breadcrumbs: 1 }),
+          listPublicShareFiles({ breadcrumbs: 1 }),
           () => jsonResponse({ cursor: null, files: [], parent: sharedFile, status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -1715,7 +1714,7 @@ describe("operational domain boundaries", () => {
 
       const listWith = (screenshot: Schema.Json) =>
         provideSdk(
-          trash.continueTrash("cursor-1"),
+          continueTrash("cursor-1"),
           () => jsonResponse({ cursor: null, files: [{ ...trashFile, screenshot }], status: "OK" }),
           { accessToken: "token-123" },
         );
@@ -1756,7 +1755,7 @@ describe("operational domain boundaries", () => {
     Effect.gen(function* () {
       const failure = yield* Effect.exit(
         provideSdk(
-          sharing.getPublicShareFileUrl(7),
+          getPublicShareFileUrl(7),
           () =>
             jsonResponse(
               {
@@ -1779,7 +1778,7 @@ describe("operational domain boundaries", () => {
 
       const torrentFailure = yield* Effect.exit(
         provideSdk(
-          transfers.getTransferTorrent(11),
+          getTransferTorrent(11),
           () =>
             jsonResponse(
               {
@@ -1806,7 +1805,7 @@ describe("operational domain boundaries", () => {
 
       const addTrackersFailure = yield* Effect.exit(
         provideSdk(
-          transfers.addTransferTrackers({
+          addTransferTrackers({
             trackers: ["udp://tracker.example:80"],
             transferId: 11,
           }),
@@ -1836,7 +1835,7 @@ describe("operational domain boundaries", () => {
 
       const reannounceFailure = yield* Effect.exit(
         provideSdk(
-          transfers.reannounceTransfer(11),
+          reannounceTransfer(11),
           () =>
             jsonResponse(
               {
@@ -1862,7 +1861,7 @@ describe("operational domain boundaries", () => {
 
       const removeFailure = yield* Effect.exit(
         provideSdk(
-          transfers.removeTransfers({ ids: [11] }),
+          removeTransfers({ ids: [11] }),
           () =>
             jsonResponse(
               {

@@ -1,15 +1,12 @@
 import { Cause, Effect, Exit, Layer, Predicate, Schema } from "effect";
 
-import { PutioTransportError } from "../../src/core/errors.js";
-import { PutioHttpClient, putioSdkLayer } from "../../src/core/http.js";
+import { makePutioFetchLayer, putioSdkLayer } from "../../src/core/http.js";
 import type {
-  PutioHttpClientService,
   PutioHttpRequest,
   PutioSdkOptions,
   PutioSdkContext,
   PutioSdkConfig,
 } from "../../src/core/http.js";
-import { unparsableJsonBodyError } from "../../src/core/response-body.js";
 
 export type MockRequestHandler = (request: PutioHttpRequest) => Response;
 
@@ -46,42 +43,37 @@ export const emptyResponse = (init: ResponseInit = {}): Response => new Response
 export const arrayBufferResponse = (body: ArrayLike<number>, init: ResponseInit = {}): Response =>
   new Response(new Uint8Array(Array.from(body)), init);
 
-const makeMockHttpClient = (handler: MockRequestHandler): PutioHttpClientService => ({
-  execute: (request) => {
-    const response = handler(request);
+const decodeRequestMethod = Schema.decodeUnknownSync(
+  Schema.Literals(["GET", "POST", "PUT", "PATCH", "DELETE"]),
+);
 
-    return Effect.succeed({
-      arrayBuffer: Effect.tryPromise({
-        try: () => response.arrayBuffer(),
-        catch: (cause) => new PutioTransportError({ cause }),
-      }),
-      headers: response.headers,
-      json: Effect.tryPromise({
-        try: () => response.json(),
-        catch: (cause) =>
-          cause instanceof SyntaxError
-            ? unparsableJsonBodyError(response.status, response.headers)
-            : new PutioTransportError({ cause }),
-      }),
-      status: response.status,
-    });
-  },
-});
+const toMockRequest = (input: RequestInfo | URL, init: RequestInit = {}): PutioHttpRequest => {
+  if (!Predicate.isString(input)) {
+    throw new Error("Expected the SDK fetch adapter to pass the request URL as a string.");
+  }
+
+  const request: PutioHttpRequest = {
+    headers: new Headers(init.headers),
+    method: decodeRequestMethod(init.method),
+    url: input,
+  };
+
+  return init.body === undefined || init.body === null ? request : { ...request, body: init.body };
+};
+
+const mockFetchLayer = (handler: MockRequestHandler) =>
+  makePutioFetchLayer((input, init) => Promise.resolve(handler(toMockRequest(input, init))));
 
 export const provideMockTransport =
   (handler: MockRequestHandler) =>
   <A, E, R>(layer: Layer.Layer<A, E, R>) =>
-    Layer.provide(layer, Layer.succeed(PutioHttpClient, makeMockHttpClient(handler)));
+    Layer.provide(layer, mockFetchLayer(handler));
 
 export const provideSdk = <A, E>(
   effect: Effect.Effect<A, E, PutioSdkContext>,
   handler: MockRequestHandler,
   config: PutioSdkOptions = {},
-) =>
-  effect.pipe(
-    Effect.provideService(PutioHttpClient, makeMockHttpClient(handler)),
-    Effect.provide(putioSdkLayer(config)),
-  );
+) => effect.pipe(Effect.provide(Layer.merge(putioSdkLayer(config), mockFetchLayer(handler))));
 
 export const provideConfig = <A, E>(
   effect: Effect.Effect<A, E, PutioSdkConfig>,

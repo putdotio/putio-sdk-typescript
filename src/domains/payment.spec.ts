@@ -2,7 +2,6 @@ import { Effect } from "effect";
 import { PutioOperationError, PutioValidationError } from "../core/errors.js";
 import { describe, expect, it } from "@effect/vitest";
 
-import * as payment from "./payment.js";
 import {
   expectFailure,
   getAuthorizationHeader,
@@ -10,6 +9,25 @@ import {
   jsonResponse,
   provideSdk,
 } from "../../test/support/sdk-test.js";
+import {
+  classifyPaymentChangePlanResponse,
+  confirmFastspringOrder,
+  createOpenNodeCharge,
+  createPaddleBillingUpdatePaymentMethodTransaction,
+  createPaddleWaitingPayment,
+  getPaddleBillingInvoiceUrl,
+  getPaymentInfo,
+  getPaymentVoucherInfo,
+  listPaymentHistory,
+  listPaymentInvites,
+  listPaymentOptions,
+  listPaymentPlans,
+  previewPaymentChangePlan,
+  redeemPaymentVoucher,
+  reportPayments,
+  stopPaymentSubscription,
+  submitPaymentChangePlan,
+} from "./payment.js";
 
 const paymentInfo = {
   extend_30: null,
@@ -45,7 +63,7 @@ const paymentPlan = {
 describe("payment domain", () => {
   it("classifies all change-plan response variants", () => {
     expect(
-      payment.classifyPaymentChangePlanResponse({
+      classifyPaymentChangePlanResponse({
         status: "OK",
         urls: [
           {
@@ -58,14 +76,14 @@ describe("payment domain", () => {
     ).toMatchObject({ type: "checkout" });
 
     expect(
-      payment.classifyPaymentChangePlanResponse({
+      classifyPaymentChangePlanResponse({
         confirmation: true,
         status: "OK",
       }),
     ).toMatchObject({ type: "confirmation_required" });
 
     expect(
-      payment.classifyPaymentChangePlanResponse({
+      classifyPaymentChangePlanResponse({
         charged_amount: "10.00",
         charged_currency: "USD",
         next_payment: {
@@ -78,7 +96,7 @@ describe("payment domain", () => {
     ).toMatchObject({ type: "subscription_updated" });
 
     expect(
-      payment.classifyPaymentChangePlanResponse({
+      classifyPaymentChangePlanResponse({
         status: "OK",
       }),
     ).toMatchObject({ type: "success" });
@@ -87,14 +105,14 @@ describe("payment domain", () => {
   it.effect("covers payment info, lists, and preview flows", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(payment.getPaymentInfo(), () => jsonResponse(paymentInfo), {
+        yield* provideSdk(getPaymentInfo(), () => jsonResponse(paymentInfo), {
           accessToken: "token-123",
         }),
       ).toEqual(paymentInfo);
 
       expect(
         yield* provideSdk(
-          payment.getPaymentInfo(),
+          getPaymentInfo(),
           () =>
             jsonResponse({
               ...paymentInfo,
@@ -111,14 +129,14 @@ describe("payment domain", () => {
 
       expect(
         yield* provideSdk(
-          payment.listPaymentPlans(),
+          listPaymentPlans(),
           () => jsonResponse({ plans: [paymentPlan], status: "OK" }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
 
       expect(
-        yield* provideSdk(payment.listPaymentOptions(), (request) => {
+        yield* provideSdk(listPaymentOptions(), (request) => {
           expect(getAuthorizationHeader(request)).toBeUndefined();
 
           return jsonResponse({
@@ -142,7 +160,7 @@ describe("payment domain", () => {
 
       expect(
         yield* provideSdk(
-          payment.listPaymentHistory({
+          listPaymentHistory({
             unreported_only: true,
           }),
           (request) => {
@@ -178,7 +196,7 @@ describe("payment domain", () => {
 
       expect(
         yield* provideSdk(
-          payment.listPaymentInvites(),
+          listPaymentInvites(),
           () =>
             jsonResponse({
               status: "OK",
@@ -190,7 +208,7 @@ describe("payment domain", () => {
 
       expect(
         yield* provideSdk(
-          payment.previewPaymentChangePlan({
+          previewPaymentChangePlan({
             coupon_code: "SAVE20",
             payment_type: "credit-card",
             plan_path: "pro/monthly",
@@ -250,7 +268,7 @@ describe("payment domain", () => {
   it.effect("covers payment change submission and follow-up mutation endpoints", () =>
     Effect.gen(function* () {
       const checkout = yield* provideSdk(
-        payment.submitPaymentChangePlan({
+        submitPaymentChangePlan({
           confirmation_code: "confirm",
           coupon_code: "SAVE20",
           payment_type: "credit-card",
@@ -283,13 +301,13 @@ describe("payment domain", () => {
         { accessToken: "token-123" },
       );
 
-      expect(payment.classifyPaymentChangePlanResponse(checkout)).toMatchObject({
+      expect(classifyPaymentChangePlanResponse(checkout)).toMatchObject({
         type: "checkout",
       });
 
       expect(
         yield* provideSdk(
-          payment.confirmFastspringOrder("ref-1"),
+          confirmFastspringOrder("ref-1"),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/payment/fs-confirm/ref-1");
 
@@ -300,7 +318,7 @@ describe("payment domain", () => {
       ).toBe(true);
 
       yield* provideSdk(
-        payment.stopPaymentSubscription(),
+        stopPaymentSubscription(),
         (request) => {
           expect(request.method).toBe("POST");
           expect(new URL(request.url).pathname).toBe("/v2/payment/stop_subscription");
@@ -312,7 +330,7 @@ describe("payment domain", () => {
 
       expect(
         yield* provideSdk(
-          payment.getPaymentVoucherInfo("voucher-1"),
+          getPaymentVoucherInfo("voucher-1"),
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/payment/redeem_voucher/voucher-1");
 
@@ -337,14 +355,12 @@ describe("payment domain", () => {
         ),
       ).toMatchObject({ new_remaining_days: 10 });
 
-      yield* provideSdk(
-        payment.redeemPaymentVoucher("voucher-1"),
-        () => jsonResponse({ status: "OK" }),
-        { accessToken: "token-123" },
-      );
+      yield* provideSdk(redeemPaymentVoucher("voucher-1"), () => jsonResponse({ status: "OK" }), {
+        accessToken: "token-123",
+      });
 
       yield* provideSdk(
-        payment.reportPayments([1, 2]),
+        reportPayments([1, 2]),
         (request) => {
           expect(getFormBody(request).get("payment_ids")).toBe("1,2");
 
@@ -354,7 +370,7 @@ describe("payment domain", () => {
       );
 
       yield* provideSdk(
-        payment.createPaddleWaitingPayment({
+        createPaddleWaitingPayment({
           checkout_id: "checkout-1",
           product_id: 5,
         }),
@@ -370,7 +386,7 @@ describe("payment domain", () => {
 
       expect(
         yield* provideSdk(
-          payment.getPaddleBillingInvoiceUrl(123),
+          getPaddleBillingInvoiceUrl(123),
           (request) => {
             expect(request.url).toBe(
               "https://api.put.io/v2/payment/methods/paddle_billing/invoice/123",
@@ -384,7 +400,7 @@ describe("payment domain", () => {
 
       expect(
         yield* provideSdk(
-          payment.createPaddleBillingUpdatePaymentMethodTransaction(456),
+          createPaddleBillingUpdatePaymentMethodTransaction(456),
           (request) => {
             expect(request.url).toBe(
               "https://api.put.io/v2/payment/methods/paddle_billing/update_payment_method/456",
@@ -398,7 +414,7 @@ describe("payment domain", () => {
 
       expect(
         yield* provideSdk(
-          payment.createOpenNodeCharge("plan/path"),
+          createOpenNodeCharge("plan/path"),
           (request) => {
             expect(getFormBody(request).get("plan_fs_path")).toBe("plan/path");
 
@@ -425,11 +441,11 @@ describe("payment domain", () => {
 
       const failures = yield* Effect.all([
         // @ts-expect-error JavaScript callers can provide null instead of a query object.
-        Effect.exit(provideSdk(payment.listPaymentHistory(null), handler)),
-        Effect.exit(provideSdk(payment.previewPaymentChangePlan({ plan_path: "" }), handler)),
+        Effect.exit(provideSdk(listPaymentHistory(null), handler)),
+        Effect.exit(provideSdk(previewPaymentChangePlan({ plan_path: "" }), handler)),
         Effect.exit(
           provideSdk(
-            payment.previewPaymentChangePlan({
+            previewPaymentChangePlan({
               // @ts-expect-error JavaScript callers can provide unsupported payment types.
               payment_type: "cash",
               plan_path: "pro/monthly",
@@ -439,7 +455,7 @@ describe("payment domain", () => {
         ),
         Effect.exit(
           provideSdk(
-            payment.submitPaymentChangePlan({
+            submitPaymentChangePlan({
               plan_path: "pro/monthly",
               // @ts-expect-error JavaScript callers can provide unknown request properties.
               unexpected: true,
@@ -447,28 +463,23 @@ describe("payment domain", () => {
             handler,
           ),
         ),
-        Effect.exit(provideSdk(payment.confirmFastspringOrder(""), handler)),
-        Effect.exit(provideSdk(payment.getPaymentVoucherInfo(""), handler)),
-        Effect.exit(provideSdk(payment.redeemPaymentVoucher(""), handler)),
-        Effect.exit(provideSdk(payment.reportPayments([]), handler)),
-        Effect.exit(provideSdk(payment.reportPayments([0]), handler)),
+        Effect.exit(provideSdk(confirmFastspringOrder(""), handler)),
+        Effect.exit(provideSdk(getPaymentVoucherInfo(""), handler)),
+        Effect.exit(provideSdk(redeemPaymentVoucher(""), handler)),
+        Effect.exit(provideSdk(reportPayments([]), handler)),
+        Effect.exit(provideSdk(reportPayments([0]), handler)),
         Effect.exit(
-          provideSdk(
-            payment.createPaddleWaitingPayment({ checkout_id: "", product_id: 1 }),
-            handler,
-          ),
+          provideSdk(createPaddleWaitingPayment({ checkout_id: "", product_id: 1 }), handler),
         ),
         Effect.exit(
           provideSdk(
-            payment.createPaddleWaitingPayment({ checkout_id: "checkout", product_id: 0 }),
+            createPaddleWaitingPayment({ checkout_id: "checkout", product_id: 0 }),
             handler,
           ),
         ),
-        Effect.exit(provideSdk(payment.getPaddleBillingInvoiceUrl(0), handler)),
-        Effect.exit(
-          provideSdk(payment.createPaddleBillingUpdatePaymentMethodTransaction(1.5), handler),
-        ),
-        Effect.exit(provideSdk(payment.createOpenNodeCharge(""), handler)),
+        Effect.exit(provideSdk(getPaddleBillingInvoiceUrl(0), handler)),
+        Effect.exit(provideSdk(createPaddleBillingUpdatePaymentMethodTransaction(1.5), handler)),
+        Effect.exit(provideSdk(createOpenNodeCharge(""), handler)),
       ]);
 
       for (const exit of failures) {
@@ -483,7 +494,7 @@ describe("payment domain", () => {
     Effect.gen(function* () {
       const failure = yield* Effect.exit(
         provideSdk(
-          payment.submitPaymentChangePlan({
+          submitPaymentChangePlan({
             plan_path: "pro/monthly",
           }),
           () =>
@@ -509,7 +520,7 @@ describe("payment domain", () => {
 
       const paddleBillingSubmitFailure = yield* Effect.exit(
         provideSdk(
-          payment.submitPaymentChangePlan({
+          submitPaymentChangePlan({
             coupon_code: "BAD",
             plan_path: "pro/monthly",
           }),
@@ -540,7 +551,7 @@ describe("payment domain", () => {
 
       const invoiceFailure = yield* Effect.exit(
         provideSdk(
-          payment.getPaddleBillingInvoiceUrl(123),
+          getPaddleBillingInvoiceUrl(123),
           () =>
             jsonResponse(
               {
@@ -564,7 +575,7 @@ describe("payment domain", () => {
 
       const updateFailure = yield* Effect.exit(
         provideSdk(
-          payment.createPaddleBillingUpdatePaymentMethodTransaction(456),
+          createPaddleBillingUpdatePaymentMethodTransaction(456),
           () =>
             jsonResponse(
               {

@@ -241,32 +241,32 @@ export type AccountInfoResponseFor<TQuery extends AccountInfoQuery> = AccountInf
     ? {
         readonly download_token: string;
       }
-    : {}) &
+    : unknown) &
   (TQuery["features"] extends 1
     ? {
         readonly features: Record<string, boolean>;
       }
-    : {}) &
+    : unknown) &
   (TQuery["intercom"] extends 1
     ? {
         readonly user_hash?: string;
       }
-    : {}) &
+    : unknown) &
   (TQuery["pas"] extends 1
     ? {
         readonly pas: PasInfo;
       }
-    : {}) &
+    : unknown) &
   (TQuery["profitwell"] extends 1
     ? {
         readonly paddle_user_id: number | string | null;
       }
-    : {}) &
+    : unknown) &
   (TQuery["push_token"] extends 1
     ? {
         readonly push_token: string;
       }
-    : {});
+    : unknown);
 
 const ensureAccountInfoFields = (
   effect: Effect.Effect<AccountInfoBroad, PutioSdkError, PutioSdkContext>,

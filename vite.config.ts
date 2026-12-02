@@ -19,6 +19,16 @@ export default defineConfig({
         files: ["**/*.spec.ts"],
         rules: {
           "effecttsgo/unstable-api-usage": "off",
+        },
+      },
+      {
+        files: [
+          "src/index.spec.ts",
+          "src/public-contract-fixtures.spec.ts",
+          "src/utilities.spec.ts",
+          "src/utilities/index.spec.ts",
+        ],
+        rules: {
           "import/no-namespace": "off",
         },
       },
@@ -29,6 +39,18 @@ export default defineConfig({
         },
       },
       {
+        files: ["src/utilities/localized-error.ts"],
+        rules: {
+          "typescript/no-unsafe-call": "off",
+        },
+      },
+      {
+        files: ["test/support/sdk-test.ts"],
+        rules: {
+          "anti-slop-effect/no-service-constructor-imports": "off",
+        },
+      },
+      {
         files: ["src/core/client.ts"],
         rules: {
           "typescript/no-misused-promises": "off",
@@ -36,32 +58,9 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/domains/account.ts", "src/domains/files.ts", "src/domains/transfers.ts"],
-        rules: {
-          "typescript/no-empty-object-type": "off",
-        },
-      },
-      {
-        files: ["src/utilities/localized-error.ts"],
-        rules: {
-          "typescript/no-unsafe-call": "off",
-        },
-      },
-      {
-        files: [
-          "src/core/client.spec.ts",
-          "src/core/client.ts",
-          "src/core/http.spec.ts",
-          "test/support/sdk-test.ts",
-        ],
+        files: ["src/core/http.spec.ts", "test/support/sdk-test.ts"],
         rules: {
           "@nkzw/no-instanceof": "off",
-        },
-      },
-      {
-        files: ["src/core/client.ts", "src/domains/ops.spec.ts"],
-        rules: {
-          "effecttsgo/any-unknown-in-error-context": "off",
         },
       },
     ],

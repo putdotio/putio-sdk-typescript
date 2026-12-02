@@ -278,7 +278,7 @@ export type TransfersListResponseFor<TQuery extends TransfersListQuery> = Transf
         readonly cursor: string | null;
         readonly total: number;
       }
-    : {});
+    : unknown);
 
 export type TransfersContinueResponse = Schema.Schema.Type<typeof TransfersContinueEnvelopeSchema>;
 

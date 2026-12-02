@@ -2,15 +2,21 @@ import { Effect } from "effect";
 import { PutioValidationError } from "../core/errors.js";
 import { describe, expect, it } from "@effect/vitest";
 
-import * as appSpecificPasswords from "./app-specific-passwords.js";
-import * as downloadLinks from "./download-links.js";
-import * as events from "./events.js";
-import * as files from "./files.js";
-import * as oauth from "./oauth.js";
-import * as podcast from "./podcast.js";
-import * as rss from "./rss.js";
-import * as sharing from "./sharing.js";
 import { expectFailure, jsonResponse, provideSdk } from "../../test/support/sdk-test.js";
+import { createAppSpecificPassword } from "./app-specific-passwords.js";
+import { createDownloadLinks } from "./download-links.js";
+import { listEvents } from "./events.js";
+import { copyFile, getFileChild, searchFiles, setFileSort, touchFiles } from "./files.js";
+import { createOAuthApp, getOAuthApp, setOAuthAppIcon, updateOAuthApp } from "./oauth.js";
+import { getPodcastLinks } from "./podcast.js";
+import { createRssFeed, updateRssFeed } from "./rss.js";
+import {
+  cloneSharedFiles,
+  continuePublicShareFiles,
+  listPublicShareFiles,
+  shareFiles,
+  unshareFile,
+} from "./sharing.js";
 
 describe("request input validation", () => {
   it.effect("rejects excess input properties before sending a request", () =>
@@ -28,7 +34,7 @@ describe("request input validation", () => {
       const failures = yield* Effect.all([
         Effect.exit(
           provideSdk(
-            appSpecificPasswords.createAppSpecificPassword({
+            createAppSpecificPassword({
               note: "Audit device",
               // @ts-expect-error JavaScript callers can supply excess properties.
               unexpected: true,
@@ -39,7 +45,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            downloadLinks.createDownloadLinks({
+            createDownloadLinks({
               ids: [1],
               // @ts-expect-error JavaScript callers can supply excess properties.
               unexpected: true,
@@ -50,7 +56,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            events.listEvents({
+            listEvents({
               // @ts-expect-error JavaScript callers can supply excess properties.
               unexpected: true,
             }),
@@ -60,7 +66,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            files.getFileChild({
+            getFileChild({
               name: "audit.txt",
               parentId: 0,
               // @ts-expect-error JavaScript callers can supply excess properties.
@@ -72,7 +78,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            files.copyFile({
+            copyFile({
               fileId: 1,
               parentId: 0,
               // @ts-expect-error JavaScript callers can supply excess properties.
@@ -84,7 +90,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            files.touchFiles({
+            touchFiles({
               fileIds: [1],
               // @ts-expect-error JavaScript callers can supply excess properties.
               unexpected: true,
@@ -95,7 +101,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            files.searchFiles({
+            searchFiles({
               query: "audit",
               // @ts-expect-error JavaScript callers can supply excess properties.
               unexpected: true,
@@ -106,7 +112,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            files.setFileSort({
+            setFileSort({
               fileId: 0,
               sortBy: "NAME_ASC",
               // @ts-expect-error JavaScript callers can supply excess properties.
@@ -118,7 +124,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            oauth.getOAuthApp(1, {
+            getOAuthApp(1, {
               // @ts-expect-error JavaScript callers can supply excess properties.
               unexpected: true,
             }),
@@ -128,7 +134,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            oauth.getOAuthApp(1, {
+            getOAuthApp(1, {
               // @ts-expect-error JavaScript callers can collide with positional fields.
               id: 2,
             }),
@@ -138,7 +144,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            oauth.setOAuthAppIcon(1, {
+            setOAuthAppIcon(1, {
               icon: new Blob(["icon"]),
               // @ts-expect-error JavaScript callers can supply excess properties.
               unexpected: true,
@@ -149,7 +155,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            oauth.createOAuthApp({
+            createOAuthApp({
               callback: "https://example.test/callback",
               description: "Audit application",
               name: "Audit app",
@@ -163,7 +169,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            oauth.updateOAuthApp({
+            updateOAuthApp({
               callback: "https://example.test/callback",
               description: "Audit application",
               id: 1,
@@ -177,7 +183,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            podcast.getPodcastLinks({
+            getPodcastLinks({
               parentId: 0,
               // @ts-expect-error JavaScript callers can supply excess properties.
               unexpected: true,
@@ -188,7 +194,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            rss.createRssFeed({
+            createRssFeed({
               rss_source_url: "https://example.test/feed.xml",
               title: "Audit feed",
               // @ts-expect-error JavaScript callers can supply excess properties.
@@ -200,7 +206,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            rss.updateRssFeed(1, {
+            updateRssFeed(1, {
               rss_source_url: "https://example.test/feed.xml",
               title: "Audit feed",
               // @ts-expect-error JavaScript callers can supply excess properties.
@@ -212,7 +218,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            sharing.cloneSharedFiles({
+            cloneSharedFiles({
               ids: [1],
               // @ts-expect-error JavaScript callers can supply excess properties.
               unexpected: true,
@@ -223,7 +229,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            sharing.shareFiles({
+            shareFiles({
               ids: [1],
               target: { type: "everyone" },
               // @ts-expect-error JavaScript callers can supply excess properties.
@@ -235,7 +241,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            sharing.unshareFile({
+            unshareFile({
               fileId: 1,
               // @ts-expect-error JavaScript callers can supply excess properties.
               unexpected: true,
@@ -246,7 +252,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            sharing.listPublicShareFiles({
+            listPublicShareFiles({
               // @ts-expect-error JavaScript callers can supply excess properties.
               unexpected: true,
             }),
@@ -256,7 +262,7 @@ describe("request input validation", () => {
         ),
         Effect.exit(
           provideSdk(
-            sharing.continuePublicShareFiles("cursor", {
+            continuePublicShareFiles("cursor", {
               // @ts-expect-error JavaScript callers can supply excess properties.
               unexpected: true,
             }),

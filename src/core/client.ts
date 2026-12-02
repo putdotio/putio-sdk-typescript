@@ -337,7 +337,7 @@ type OperationResult<Kind extends OperationKind, Success, Failure, Requirements>
 
 type Operation = (...args: Array<never>) => void;
 
-type SdkEffect = Effect.Effect<unknown, unknown, PutioSdkContext>;
+type SdkEffect = Effect.Effect<unknown, { readonly _tag: string }, PutioSdkContext>;
 
 type SdkEffectOperation = (...args: Array<never>) => SdkEffect;
 
@@ -450,6 +450,8 @@ interface SignedOperations<Kind extends OperationKind> {
 type ProvideSdkEffect = (effect: SdkEffect) => void;
 
 class OperationEntry<T extends Operation> {
+  readonly _tag = "OperationEntry";
+
   constructor(
     readonly run: T,
     readonly bind: (provide: ProvideSdkEffect) => (...args: Parameters<T>) => void,
@@ -508,6 +510,10 @@ type OperationTreeFor<Kind extends OperationKind, T, Signed> =
         }
       : never;
 
+const isOperationEntry = (
+  value: OperationNamespace | OperationEntry<Operation>,
+): value is OperationEntry<Operation> => Predicate.isTagged(value, "OperationEntry");
+
 const mapOperationTree = (
   tree: OperationNamespace,
   toOperation: (entry: OperationEntry<Operation>) => Operation,
@@ -515,7 +521,7 @@ const mapOperationTree = (
   Object.fromEntries(
     Object.entries(tree).map(([key, value]) => [
       key,
-      value instanceof OperationEntry ? toOperation(value) : mapOperationTree(value, toOperation),
+      isOperationEntry(value) ? toOperation(value) : mapOperationTree(value, toOperation),
     ]),
   );
 

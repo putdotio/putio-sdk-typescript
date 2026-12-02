@@ -40,7 +40,7 @@ const collectFunctionPaths = (surface: ClientSurface, parentPath = ""): Readonly
   });
 
 const requestUrl = (input: RequestInfo | URL): URL =>
-  new URL(input instanceof Request ? input.url : input);
+  new URL(Predicate.isString(input) || !("url" in input) ? input : input.url);
 
 const withoutRequirements = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A, E> => effect;
 

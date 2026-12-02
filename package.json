@@ -59,9 +59,6 @@
     "validate:routes:packed": "node ./scripts/validate-route-matrix.ts",
     "verify": "vp pack && effect-tsgo vp check . && vp run lint:package && knip && knip --production --no-gitignore && vp run validate:routes:packed && vp test run --coverage --passWithNoTests"
   },
-  "dependencies": {
-    "effect": "4.2.0"
-  },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
     "@effect/tsgo": "0.74.1",
@@ -69,6 +66,7 @@
     "@types/node": "^26.6.11",
     "@uinaf/oxlint-config": "1.0.5",
     "@vitest/coverage-v8": "catalog:",
+    "effect": "4.2.0",
     "fast-check": "^4.11.0",
     "knip": "^6.49.0",
     "playwright": "^1.65.2",
@@ -77,6 +75,9 @@
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "^4.2.0"
   },
   "engines": {
     "node": ">=24.19.0"

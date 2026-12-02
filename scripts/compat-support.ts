@@ -26,6 +26,7 @@ const RootPackageJsonSchema = Schema.fromJsonString(
   Schema.Struct({
     dependencies: Schema.optional(DependencyVersionsSchema),
     devDependencies: Schema.optional(DependencyVersionsSchema),
+    peerDependencies: Schema.optional(DependencyVersionsSchema),
   }),
 );
 
@@ -67,7 +68,7 @@ export const writeJson = async (path: string, value: Schema.Json) => {
 };
 
 export const getRootPackageVersion = async (
-  key: "dependencies" | "devDependencies",
+  key: "dependencies" | "devDependencies" | "peerDependencies",
   dependencyName: string,
 ) => {
   const raw = await readFile(join(repoRoot, "package.json"), "utf8");
@@ -79,6 +80,9 @@ export const getRootPackageVersion = async (
 
   return version;
 };
+
+export const getPeerFloorVersion = async (dependencyName: string) =>
+  (await getRootPackageVersion("peerDependencies", dependencyName)).replace(/^[\^~]/, "");
 
 export const createCompatWorkspace = async (name: string): Promise<CompatWorkspace> => {
   const root = await mkdtemp(join(tmpdir(), `${name}-`));

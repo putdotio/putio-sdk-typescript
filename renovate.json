@@ -3,11 +3,10 @@
   "extends": ["github>putdotio/.github:renovate-vite-plus"],
   "packageRules": [
     {
-      "description": "effect is a runtime dependency and public surface: its bump must publish, so it takes a releasing commit type",
+      "description": "The effect peer range is the supported floor; raise it by hand in a breaking release",
       "matchPackageNames": ["effect"],
-      "matchDepTypes": ["dependencies"],
-      "semanticCommitType": "fix",
-      "semanticCommitScope": "deps"
+      "matchDepTypes": ["peerDependencies"],
+      "enabled": false
     }
   ]
 }

@@ -63,4 +63,6 @@ Releases run automatically from [ci.yml](./.github/workflows/ci.yml) and
 
 The installed Effect version's guide is `node_modules/effect/AGENTS.md`;
 consult it for the APIs the change touches, and search `node_modules/effect/src`
-for anything it does not cover. Keep the pinned `effect` version.
+for anything it does not cover. `effect` is a peer dependency: the
+`peerDependencies` floor is the oldest supported version, and `test:compat`
+installs exactly that floor. Raising the floor is a breaking change.

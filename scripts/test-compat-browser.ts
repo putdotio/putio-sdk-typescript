@@ -9,7 +9,7 @@ import { build } from "vite";
 
 import { httpCompatibilitySource } from "./compat-http.ts";
 
-import { createCompatWorkspace, getRootPackageVersion, run, writeJson } from "./compat-support.ts";
+import { createCompatWorkspace, getPeerFloorVersion, run, writeJson } from "./compat-support.ts";
 
 type BrowserName = "chromium" | "firefox" | "webkit";
 
@@ -222,7 +222,7 @@ const main = async () => {
   let staticServer: StaticServer | undefined;
 
   try {
-    const effectVersion = await getRootPackageVersion("dependencies", "effect");
+    const effectVersion = await getPeerFloorVersion("effect");
     const sourceDirectory = join(context.workspace, "src");
 
     await mkdir(sourceDirectory, { recursive: true });

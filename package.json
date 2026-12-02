@@ -60,19 +60,19 @@
     "verify": "vp pack && effect-tsgo vp check . && vp run lint:package && knip && knip --production --no-gitignore && vp run validate:routes:packed && vp test run --coverage --passWithNoTests"
   },
   "dependencies": {
-    "effect": "4.1.7"
+    "effect": "4.2.0"
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.2",
+    "@arethetypeswrong/cli": "^0.18.5",
     "@effect/tsgo": "0.74.1",
-    "@effect/vitest": "4.1.7",
-    "@types/node": "^26.1.0",
+    "@effect/vitest": "4.2.0",
+    "@types/node": "^26.6.11",
     "@uinaf/oxlint-config": "1.0.5",
     "@vitest/coverage-v8": "catalog:",
-    "fast-check": "^4.10.2",
-    "knip": "^6.44.2",
-    "playwright": "^1.65.0",
-    "publint": "^0.3.21",
+    "fast-check": "^4.11.0",
+    "knip": "^6.49.0",
+    "playwright": "^1.65.2",
+    "publint": "^0.3.25",
     "typescript": "^7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:",

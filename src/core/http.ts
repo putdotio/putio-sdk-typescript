@@ -141,6 +141,8 @@ export const makePutioFetchClient = (
     }),
 });
 
+export const putioFetchLayer = Layer.sync(PutioHttpClient, () => makePutioFetchClient());
+
 export const encodePathSegment = (value: PutioPathSegment): string =>
   encodeURIComponent(String(value));
 

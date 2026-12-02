@@ -415,6 +415,22 @@ describe("sdk core errors", () => {
     }),
   );
 
+  it.effect("names the operation span after its error spec domain and operation", () =>
+    Effect.gen(function* () {
+      const spec = definePutioOperationErrorSpec({
+        domain: "files",
+        operation: "list",
+        knownErrors: [],
+      });
+
+      const span = yield* withOperationErrors(Effect.orDie(Effect.currentSpan), spec);
+
+      expect(span.name).toBe("putio.files.list");
+      expect(span.attributes.get("putio.domain")).toBe("files");
+      expect(span.attributes.get("putio.operation")).toBe("list");
+    }),
+  );
+
   it.effect("leaves non-matchable errors alone", () =>
     Effect.gen(function* () {
       const transportError = new PutioTransportError({ cause: "network" });

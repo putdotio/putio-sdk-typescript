@@ -139,6 +139,7 @@ import {
   normalizePutioSdkOptions,
   PutioHttpClient,
   PutioSdkConfig,
+  putioFetchLayer,
   putioSdkLiveLayer,
 } from "./http.js";
 import type {
@@ -246,7 +247,7 @@ import { mapConfigurationError } from "./errors.js";
 interface PutioSdkPromiseState {
   config: PutioSdkResolvedConfig;
   disposed: boolean;
-  runtime: ManagedRuntime.ManagedRuntime<PutioSdkContext, never> | undefined;
+  runtime: ManagedRuntime.ManagedRuntime<PutioHttpClient, never> | undefined;
 }
 
 const getPromiseClientRuntime = (state: PutioSdkPromiseState) => {
@@ -256,9 +257,7 @@ const getPromiseClientRuntime = (state: PutioSdkPromiseState) => {
     );
   }
 
-  state.runtime ??= ManagedRuntime.make(
-    putioSdkLiveLayer({ ...state.config, accessToken: undefined }),
-  );
+  state.runtime ??= ManagedRuntime.make(putioFetchLayer);
 
   return state.runtime;
 };

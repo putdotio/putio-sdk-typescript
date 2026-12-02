@@ -197,10 +197,6 @@ overrides:
 importers:
 
   .:
-    dependencies:
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: ^0.18.5
@@ -220,6 +216,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.1(@vitest/browser@5.1.1)(vitest@5.1.1)
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
       fast-check:
         specifier: ^4.11.0
         version: 4.11.0

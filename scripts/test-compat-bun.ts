@@ -3,13 +3,13 @@ import { join } from "node:path";
 
 import { httpCompatibilitySource } from "./compat-http.ts";
 
-import { createCompatWorkspace, getRootPackageVersion, run, writeJson } from "./compat-support.ts";
+import { createCompatWorkspace, getPeerFloorVersion, run, writeJson } from "./compat-support.ts";
 
 const main = async () => {
   const context = await createCompatWorkspace("putio-sdk-compat-bun");
 
   try {
-    const effectVersion = await getRootPackageVersion("dependencies", "effect");
+    const effectVersion = await getPeerFloorVersion("effect");
     const sourceDirectory = join(context.workspace, "src");
 
     await mkdir(sourceDirectory, { recursive: true });

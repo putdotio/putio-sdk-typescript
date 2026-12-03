@@ -1,0 +1,35 @@
+import { Effect } from "effect";
+import { describe, expect, it } from "@effect/vitest";
+
+import { jsonResponse, provideSdk } from "../../test/support/sdk-test.js";
+import { createFriendInvite, listFriendInvites } from "./friend-invites.js";
+
+describe("friend invites domain", () => {
+  it.effect("covers friend invite endpoints", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* provideSdk(
+          listFriendInvites(),
+          () =>
+            jsonResponse({
+              invites: [{ code: "friend-1", created_at: "2026-03-17", user: null }],
+              remaining_limit: 4,
+              status: "OK",
+            }),
+          { accessToken: "token-123" },
+        ),
+      ).toEqual({
+        invites: [{ code: "friend-1", created_at: "2026-03-17", user: null }],
+        remaining_limit: 4,
+      });
+
+      expect(
+        yield* provideSdk(
+          createFriendInvite(),
+          () => jsonResponse({ code: "friend-2", status: "OK" }),
+          { accessToken: "token-123" },
+        ),
+      ).toEqual({ code: "friend-2" });
+    }),
+  );
+});

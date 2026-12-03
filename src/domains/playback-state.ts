@@ -6,15 +6,20 @@ export type PlaybackState =
 /**
  * Derives a file's played state from its `start_from` and the account's
  * `played_threshold_percent` setting. A `start_from` of 1 marks the file as
- * played; a larger value is a resume position in seconds, reported as played
- * when the threshold is 0. A missing or out-of-range threshold acts as the
+ * played; a larger value is a resume position in whole seconds, reported as
+ * played when the threshold is 0. A non-finite or sub-1 value is unplayed. A missing or out-of-range threshold acts as the
  * account default of 90.
  */
 export const playbackState = (
   startFrom: number | null | undefined,
   playedThresholdPercent: number | null | undefined,
 ): PlaybackState => {
-  if (startFrom === null || startFrom === undefined || startFrom <= 0) {
+  if (
+    startFrom === null ||
+    startFrom === undefined ||
+    !Number.isFinite(startFrom) ||
+    startFrom < 1
+  ) {
     return { kind: "unplayed" };
   }
 
@@ -22,5 +27,5 @@ export const playbackState = (
     return { kind: "played" };
   }
 
-  return { kind: "started", position: startFrom };
+  return { kind: "started", position: Math.floor(startFrom) };
 };

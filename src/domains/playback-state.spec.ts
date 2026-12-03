@@ -16,6 +16,15 @@ describe("playback state", () => {
     [600, 50, { kind: "started", position: 600 }],
     [600, 100, { kind: "started", position: 600 }],
     [600, 0, { kind: "played" }],
+    [Number.NaN, 90, { kind: "unplayed" }],
+    [Number.NaN, 0, { kind: "unplayed" }],
+    [Number.POSITIVE_INFINITY, 90, { kind: "unplayed" }],
+    [Number.NEGATIVE_INFINITY, 90, { kind: "unplayed" }],
+    [0.5, 90, { kind: "unplayed" }],
+    [0.5, 0, { kind: "unplayed" }],
+    [1.5, 90, { kind: "started", position: 1 }],
+    [1.5, 0, { kind: "played" }],
+    [600.9, 90, { kind: "started", position: 600 }],
   ])("derives start_from %s with threshold %s", (startFrom, threshold, expected) => {
     expect(playbackState(startFrom, threshold)).toEqual(expected);
   });

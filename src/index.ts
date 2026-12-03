@@ -140,6 +140,8 @@ export * from "./domains/oauth.js";
 
 export * from "./domains/payment.js";
 
+export * from "./domains/playback-state.js";
+
 export * from "./domains/podcast.js";
 
 export * from "./domains/rate-limits.js";

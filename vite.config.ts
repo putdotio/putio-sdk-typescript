@@ -16,7 +16,7 @@ export default defineConfig({
     },
     overrides: [
       {
-        files: ["**/*.spec.ts"],
+        files: ["**/*.spec.ts", "test/support/**"],
         rules: {
           "effecttsgo/unstable-api-usage": "off",
         },

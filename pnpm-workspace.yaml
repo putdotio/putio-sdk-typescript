@@ -17,8 +17,6 @@ peerDependencyRules:
     vite: "*"
     vitest: "*"
 minimumReleaseAgeExclude:
-  - "@effect/vitest@4.2.0"
-  - "effect@4.2.0"
   - "@effect/tsgo"
   - "@effect/tsgo-*"
   - "@putdotio/*"

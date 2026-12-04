@@ -2,7 +2,8 @@
 
 `@putdotio/sdk` is the canonical put.io API client, a single TypeScript
 package. put.io's own apps and `putio-cli` install it from npm. Code lives in
-`src/`, live tests in `test/live/`, and tooling in `scripts/`.
+`src/` (domain modules in `src/domains/`), live tests in `test/live/`, and
+tooling in `scripts/`.
 
 - [README](./README.md): consumer usage. Keep repo-operator detail out of it.
 
@@ -10,21 +11,6 @@ package. put.io's own apps and `putio-cli` install it from npm. Code lives in
 
 Run Vite+ via `pnpm exec vp` (or global `vp`) after `pnpm install`. Every script
 lives in [package.json](./package.json); the gate is `vp run verify`.
-
-## Worktrees
-
-[.worktreeinclude](./.worktreeinclude) copies local env files into managed
-worktrees. Run `pnpm install`, `pnpm exec vp config`, then
-`pnpm exec vp run verify`. Before teardown, delete copied `.env*` files and run
-`pnpm exec vp run clean`.
-
-## Rules
-
-- Keep the public surface domain-first and Effect-first; place domain modules in
-  `src/domains/`.
-- Validate external data with schemas, model parameter-conditioned responses
-  explicitly, and keep typed failures explicit.
-- Keep the core fetch-native and portable across standard Web APIs.
 
 ## Proof
 
@@ -47,7 +33,8 @@ worktrees. Run `pnpm install`, `pnpm exec vp config`, then
   classifications stay out of this public repo; `docs/api-route-matrix.json`
   holds only public-safe evidence.
 - Env files in [.worktreeinclude](./.worktreeinclude) hold live credentials and
-  tokens; keep their values out of output, docs, and commits.
+  tokens; keep their values out of output, docs, and commits, and delete copied
+  `.env*` files and run `pnpm exec vp run clean` before worktree teardown.
 
 ## Delivery
 

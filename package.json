@@ -43,7 +43,8 @@
     "clean": "rm -rf .live-build .turbo coverage dist",
     "coverage": "vp test run --coverage --passWithNoTests",
     "dev": "vp pack --watch",
-    "lint:package": "vp pack && publint --pack pnpm && attw --pack . --profile esm-only",
+    "lint:package": "vp pack && vp run lint:package:packed",
+    "lint:package:packed": "publint --pack pnpm && attw --pack . --profile esm-only",
     "lint:unused": "knip",
     "lint:unused:prod": "vp pack && knip --production --no-gitignore",
     "prepack": "vp pack",
@@ -57,7 +58,7 @@
     "test:live:targets": "vp pack && node ./scripts/test-live-targets.ts",
     "validate:routes": "vp pack && vp run validate:routes:packed",
     "validate:routes:packed": "node ./scripts/validate-route-matrix.ts",
-    "verify": "vp pack && effect-tsgo vp check . && vp run lint:package && knip && knip --production --no-gitignore && vp run validate:routes:packed && vp test run --coverage --passWithNoTests"
+    "verify": "vp pack && effect-tsgo vp check . && vp run lint:package:packed && knip && knip --production --no-gitignore && vp run validate:routes:packed && vp test run --coverage --passWithNoTests"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",

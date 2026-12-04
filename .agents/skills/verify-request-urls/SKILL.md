@@ -7,7 +7,7 @@ description: Check that SDK request paths can never send a request, or its acces
 
 **Property:** for any path string, `buildPutioUrl` either rejects it with `PutioConfigurationError` or `PutioValidationError`, or returns a URL on the base origin, without userinfo, under the literal prefix the path started with.
 
-**Harm:** `requestJson` and `buildPutioUrl` are public. A path that escapes sends the caller's `Authorization: Token` to another host, or sends a write to a parent route.
+**Harm:** `requestJson` and `buildPutioUrl` are still publicly exported (marked `@deprecated` for removal in the next major release). A path that escapes sends the caller's `Authorization: Token` to another host, or sends a write to a parent route.
 
 ## Covered code
 
@@ -61,7 +61,7 @@ fast-check prints `Counterexample`, `seed` and `path`. To replay a failure, pass
 
 ## Change the verification on purpose
 
-- `normalizeApiPath` rejects only the characters that the URL parser rewrites: `\`, control characters, and leading or trailing spaces. Callers may still pass `?`, spaces and Unicode. Rejecting more characters is a breaking change to the public `requestJson`.
+- `normalizeApiPath` rejects only the characters that the URL parser rewrites: `\`, control characters, and leading or trailing spaces. Callers may still pass `?`, spaces and Unicode. Rejecting more characters is a breaking change to the public (though `@deprecated`) `requestJson`.
 - Put input into a path only through `encodePathSegment`. Never guard a new endpoint by loosening `normalizeApiPath`.
 - Add any new URL delimiter or parser quirk to `delimiterTokens`. Raising `maxTokens` multiplies runtime by `delimiterTokens.length` per step.
 - After you change covered code, run the check. Also run it with your change broken on purpose, and confirm it fails. Two breaks that work: remove the `parserRewrittenPattern` test, or make `executeRequest` ignore `options.baseUrl`. Then update this file so that its sync commit moves forward. Make that edit only after you confirm the check describes the code at the new commit.

@@ -49,4 +49,4 @@ runs specific test files. The live accounts are shared and real:
 
 ## Pull Requests
 
-Follow the [rules](./AGENTS.md#rules) for the public surface.
+Follow the [Agent guide](./AGENTS.md) for package proof and hazards.

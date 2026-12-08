@@ -18,6 +18,9 @@ lives in [package.json](./package.json); the gate is `vp run verify`.
   and stops at `Unknown plugin: effecttsgo`.
 - Source, schema, or error-mapping change: `vp run verify`. Cover new code and
   keep the thresholds in [vite.config.ts](./vite.config.ts).
+- Fast unit loop: `pnpm exec vp test run --since-last-run` for `src/` unit tests
+  only (keep `vitest.live.config.ts` on `test:live:targets`), then finish with
+  `vp run verify`.
 - Exports, entrypoints, or packaging: also `vp run test:compat`. Locally it
   needs `bun` on `PATH`, a one-time `vp run test:compat:browser:install`, and
   on Linux Playwright OS libraries (`pnpm exec playwright install-deps`).

@@ -35,9 +35,8 @@ lives in [package.json](./package.json); the gate is `vp run verify`.
 - The backend route inventory, internal source paths, and private route
   classifications stay out of this public repo; `docs/api-route-matrix.json`
   holds only public-safe evidence.
-- Env files in [.worktreeinclude](./.worktreeinclude) hold live credentials and
-  tokens; keep their values out of output, docs, and commits, and delete copied
-  `.env*` files and run `pnpm exec vp run clean` before worktree teardown.
+- Supply live credentials only to the test process. Keep local env files and
+  token caches out of new worktrees, logs and commits.
 
 ## Delivery
 

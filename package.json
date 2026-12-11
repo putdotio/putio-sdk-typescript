@@ -62,7 +62,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@effect/tsgo": "0.74.1",
+    "@effect/tsgo": "0.76.2",
     "@effect/vitest": "4.2.1",
     "@types/node": "^26.6.11",
     "@uinaf/oxlint-config": "1.0.5",

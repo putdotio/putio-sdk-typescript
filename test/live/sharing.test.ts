@@ -12,13 +12,13 @@ import {
   sleep,
 } from "./support/harness.js";
 import { requireOwnedVideoFixture } from "./support/media.js";
-import { hasSecondaryCredentialFixture } from "./support/secrets.js";
+import { hasSecondaryToken } from "./support/secrets.js";
 
 const { authClient, oauthClient } = createLiveTokenClients();
 
 const MISSING_ID = 2_147_483_647;
 
-const secondaryFriendTest = test.skipIf(!hasSecondaryCredentialFixture());
+const secondaryFriendTest = test.skipIf(!hasSecondaryToken());
 
 const deleteOwnedFile = async (id: number): Promise<void> => {
   await authClient.files.delete([id], { skipTrash: true }).catch(() => undefined);
@@ -112,54 +112,51 @@ test("sharing everyone lifecycle", async () => {
   }
 });
 
-secondaryFriendTest(
-  "sharing specific-friend lifecycle (needs PUTIO_TEST_SECONDARY_USERNAME)",
-  async () => {
-    const friend = await requireLiveFriend(authClient);
+secondaryFriendTest("sharing specific-friend lifecycle (needs PUTIO_TOKEN_SECONDARY)", async () => {
+  const friend = await requireLiveFriend(authClient);
 
-    const folder = await authClient.files.createFolder({
-      name: `putio-typescript-sdk-sharing-friend-${Date.now()}`,
-      parent_id: 0,
+  const folder = await authClient.files.createFolder({
+    name: `putio-typescript-sdk-sharing-friend-${Date.now()}`,
+    parent_id: 0,
+  });
+
+  try {
+    await authClient.sharing.shareFiles({
+      ids: [folder.id],
+      target: {
+        friendNames: [friend.name],
+        type: "friends",
+      },
     });
 
-    try {
-      await authClient.sharing.shareFiles({
-        ids: [folder.id],
-        target: {
-          friendNames: [friend.name],
-          type: "friends",
-        },
-      });
+    const sharedWith = await authClient.sharing.getSharedWith(folder.id);
 
-      const sharedWith = await authClient.sharing.getSharedWith(folder.id);
-
-      if (sharedWith.share_type !== "friends") {
-        throw new Error("expected friend share type");
-      }
-
-      assert(sharedWith.shares.length > 0, "expected at least one friend share");
-      assert(
-        sharedWith.shares.every(
-          (share) => share.user_name.length > 0 && share.user_avatar_url.length > 0,
-        ),
-        "expected shared-with-v2 friend payload details",
-      );
-
-      await authClient.sharing.unshare({
-        fileId: folder.id,
-        shares: sharedWith.shares.map((share) => share.share_id),
-      });
-
-      const after = await authClient.sharing.listSharedFiles();
-      assert(!after.some((file) => file.id === folder.id), "expected folder to be unshared");
-    } finally {
-      await deleteOwnedFile(folder.id);
+    if (sharedWith.share_type !== "friends") {
+      throw new Error("expected friend share type");
     }
-  },
-);
+
+    assert(sharedWith.shares.length > 0, "expected at least one friend share");
+    assert(
+      sharedWith.shares.every(
+        (share) => share.user_name.length > 0 && share.user_avatar_url.length > 0,
+      ),
+      "expected shared-with-v2 friend payload details",
+    );
+
+    await authClient.sharing.unshare({
+      fileId: folder.id,
+      shares: sharedWith.shares.map((share) => share.share_id),
+    });
+
+    const after = await authClient.sharing.listSharedFiles();
+    assert(!after.some((file) => file.id === folder.id), "expected folder to be unshared");
+  } finally {
+    await deleteOwnedFile(folder.id);
+  }
+});
 
 secondaryFriendTest(
-  "sharing child of shared parent yields typed already shared (needs PUTIO_TEST_SECONDARY_USERNAME)",
+  "sharing child of shared parent yields typed already shared (needs PUTIO_TOKEN_SECONDARY)",
   async () => {
     const friend = await requireLiveFriend(authClient);
     const seed = Date.now();

@@ -1,26 +1,14 @@
 import { join } from "node:path";
 
-type RequiredSecretKey =
-  | "PUTIO_CLIENT_ID_FIRST_PARTY"
-  | "PUTIO_CLIENT_SECRET_FIRST_PARTY"
-  | "PUTIO_TOKEN_FIRST_PARTY"
-  | "PUTIO_TOKEN_THIRD_PARTY"
-  | "PUTIO_TEST_PASSWORD"
-  | "PUTIO_TEST_USERNAME";
+type RequiredSecretKey = "PUTIO_TOKEN_FIRST_PARTY" | "PUTIO_TOKEN_THIRD_PARTY";
 
 type OptionalSecretKey =
   | "PUTIO_CLIENT_ID"
-  | "PUTIO_CLIENT_ID_THIRD_PARTY"
   | "PUTIO_LIVE_OWNED_VIDEO_FILE_ID"
   | "PUTIO_LIVE_RSS_SOURCE_URL"
   | "PUTIO_TOKEN_PAYMENT_OWNER"
   | "PUTIO_TOKEN_PAYMENT_SUB_ACCOUNT"
-  | "PUTIO_TEST_SECONDARY_PASSWORD"
-  | "PUTIO_TEST_SECONDARY_TOTP"
-  | "PUTIO_TEST_SECONDARY_TOTP_REFERENCE"
-  | "PUTIO_TEST_SECONDARY_USERNAME"
-  | "PUTIO_TEST_TOTP"
-  | "PUTIO_TEST_TOTP_REFERENCE";
+  | "PUTIO_TOKEN_SECONDARY";
 
 export const loadEnvFiles = (envFilePaths: ReadonlyArray<string>): void => {
   for (const envFilePath of envFilePaths) {
@@ -36,11 +24,7 @@ export const loadEnvFiles = (envFilePaths: ReadonlyArray<string>): void => {
 
 const packageRoot = join(import.meta.dirname, "../../..");
 
-loadEnvFiles([
-  join(packageRoot, ".env.live-tokens"),
-  join(packageRoot, ".env.local"),
-  join(packageRoot, ".env"),
-]);
+loadEnvFiles([join(packageRoot, ".env.local"), join(packageRoot, ".env")]);
 
 export const readOptionalSecret = (key: OptionalSecretKey): string | undefined =>
   process.env[key]?.trim() || undefined;
@@ -60,65 +44,10 @@ export type PutioLiveTokens = {
   readonly thirdPartyToken: string;
 };
 
-export type PutioCredentialFixture = {
-  readonly password: string;
-  readonly totp?: string | undefined;
-  readonly totpReference?: string | undefined;
-  readonly username: string;
-};
-
-export type PutioClientCredentials = {
-  readonly clientId: string;
-  readonly clientSecret: string;
-};
-
-export type PutioBootstrapSecrets = {
-  readonly credentials: PutioCredentialFixture;
-  readonly firstPartyClient: PutioClientCredentials;
-  readonly thirdPartyClientId?: string | undefined;
-};
-
 export const readLiveTokens = (): PutioLiveTokens => ({
   firstPartyToken: requireSecret("PUTIO_TOKEN_FIRST_PARTY"),
   thirdPartyToken: requireSecret("PUTIO_TOKEN_THIRD_PARTY"),
 });
 
-export const readCredentialFixture = (): PutioCredentialFixture => ({
-  password: requireSecret("PUTIO_TEST_PASSWORD"),
-  totp: readOptionalSecret("PUTIO_TEST_TOTP"),
-  totpReference: readOptionalSecret("PUTIO_TEST_TOTP_REFERENCE"),
-  username: requireSecret("PUTIO_TEST_USERNAME"),
-});
-
-export const hasSecondaryCredentialFixture = (): boolean =>
-  readOptionalSecret("PUTIO_TEST_SECONDARY_USERNAME") !== undefined &&
-  readOptionalSecret("PUTIO_TEST_SECONDARY_PASSWORD") !== undefined;
-
-export const readSecondaryCredentialFixture = (): PutioCredentialFixture => {
-  const username = readOptionalSecret("PUTIO_TEST_SECONDARY_USERNAME");
-  const password = readOptionalSecret("PUTIO_TEST_SECONDARY_PASSWORD");
-
-  if (!username || !password) {
-    throw new Error(
-      "Missing secondary live account fixture: set PUTIO_TEST_SECONDARY_USERNAME and PUTIO_TEST_SECONDARY_PASSWORD.",
-    );
-  }
-
-  return {
-    password,
-    totp: readOptionalSecret("PUTIO_TEST_SECONDARY_TOTP"),
-    totpReference: readOptionalSecret("PUTIO_TEST_SECONDARY_TOTP_REFERENCE"),
-    username,
-  };
-};
-
-export const readFirstPartyClientCredentials = (): PutioClientCredentials => ({
-  clientId: requireSecret("PUTIO_CLIENT_ID_FIRST_PARTY"),
-  clientSecret: requireSecret("PUTIO_CLIENT_SECRET_FIRST_PARTY"),
-});
-
-export const readBootstrapSecrets = (): PutioBootstrapSecrets => ({
-  credentials: readCredentialFixture(),
-  firstPartyClient: readFirstPartyClientCredentials(),
-  thirdPartyClientId: readOptionalSecret("PUTIO_CLIENT_ID_THIRD_PARTY"),
-});
+export const hasSecondaryToken = (): boolean =>
+  readOptionalSecret("PUTIO_TOKEN_SECONDARY") !== undefined;

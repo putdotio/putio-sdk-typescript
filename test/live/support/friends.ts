@@ -1,12 +1,8 @@
 import { Schema } from "effect";
 
 import type { FileCore, Friend, PutioSdkPromiseClient } from "../../../dist/index.js";
-import { getSecondaryClient } from "./bootstrap.ts";
-import {
-  hasSecondaryCredentialFixture,
-  readCredentialFixture,
-  readSecondaryCredentialFixture,
-} from "./secrets.ts";
+import { getSecondaryAccount } from "./bootstrap.ts";
+import { hasSecondaryToken } from "./secrets.ts";
 
 const SHARED_FRIEND_FIXTURE_FOLDER_NAME = "putio-typescript-sdk-shared-friend-fixture";
 const SHARED_FRIEND_FIXTURE_FILE_NAME = "putio-typescript-sdk-shared-friend-fixture.txt";
@@ -38,11 +34,6 @@ const AlreadySharedErrorSchema = Schema.Union([
 ]);
 
 const isAlreadySharedError = Schema.is(AlreadySharedErrorSchema);
-
-const readFriendUsernames = () => ({
-  primaryUsername: readCredentialFixture().username,
-  secondaryUsername: readSecondaryCredentialFixture().username,
-});
 
 const waitForLiveFriend = async (
   client: PutioSdkPromiseClient,
@@ -92,7 +83,7 @@ const requireExistingFriend = async (
 
   if (!friend) {
     throw new Error(
-      "Primary live account has no matching friend. Set PUTIO_TEST_SECONDARY_USERNAME and PUTIO_TEST_SECONDARY_PASSWORD to seed one.",
+      "Primary live account has no matching friend. Supply PUTIO_TOKEN_SECONDARY to seed one.",
     );
   }
 
@@ -100,11 +91,15 @@ const requireExistingFriend = async (
 };
 
 export const requireLiveFriend = async (primaryClient: PutioSdkPromiseClient): Promise<Friend> => {
-  if (!hasSecondaryCredentialFixture()) {
+  if (!hasSecondaryToken()) {
     return requireExistingFriend(primaryClient, () => true);
   }
 
-  const { primaryUsername, secondaryUsername } = readFriendUsernames();
+  const {
+    client: secondaryClient,
+    primaryUsername,
+    secondaryUsername,
+  } = await getSecondaryAccount();
 
   const { friends } = await primaryClient.friends.list();
   const existing = friends.find((candidate) => candidate.name === secondaryUsername);
@@ -113,7 +108,6 @@ export const requireLiveFriend = async (primaryClient: PutioSdkPromiseClient): P
     return existing;
   }
 
-  const secondaryClient = await getSecondaryClient();
   await approvePendingFriendship(
     primaryClient,
     secondaryClient,
@@ -247,14 +241,18 @@ const waitForPrimarySharedFixture = async (
 export const requireLiveFriendWithSharedFiles = async (
   primaryClient: PutioSdkPromiseClient,
 ): Promise<Friend> => {
-  if (!hasSecondaryCredentialFixture()) {
+  if (!hasSecondaryToken()) {
     return requireExistingFriend(primaryClient, (friend) => friend.has_shared_files);
   }
 
-  const { primaryUsername, secondaryUsername } = readFriendUsernames();
+  const {
+    client: secondaryClient,
+    primaryUsername,
+    secondaryUsername,
+  } = await getSecondaryAccount();
+
   await requireLiveFriend(primaryClient);
 
-  const secondaryClient = await getSecondaryClient();
   const sharedFolder = await ensureSecondarySharedFixture(secondaryClient);
 
   try {

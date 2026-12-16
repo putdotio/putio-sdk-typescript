@@ -27,18 +27,18 @@ Live tests are opt-in and call the real put.io API. Use them for behavior the
 fixtures cannot prove.
 
 ```bash
-cp .env.example .env
 vp run bootstrap:tokens
 vp run test:live
 vp run test:live:targets -- test/live/<file>.test.ts
 ```
 
-Supply variables directly through process environment variables or in `.env` /
-`.env.local` (see [.env.example](./.env.example)). Most live targets need both
-`PUTIO_TOKEN_FIRST_PARTY` and `PUTIO_TOKEN_THIRD_PARTY`: provide them directly,
-or set the test account and first-party OAuth client credentials and run
-`vp run bootstrap:tokens` to write `.env.live-tokens`. `vp run test:live:targets`
-runs specific test files. The live accounts are shared and real:
+Supply `PUTIO_TOKEN_FIRST_PARTY` and `PUTIO_TOKEN_THIRD_PARTY` for the same
+test account to the process. For two-account fixtures, supply `PUTIO_TOKEN_SECONDARY`
+for a different test account. See [the environment example](./.env.example) for
+other inputs. `bootstrap:tokens` checks account identities without logging in,
+saving tokens or revoking sessions. Replace missing or expired tokens at the source.
+
+The live accounts are shared and real:
 
 - Use read-only calls, reversible probe mutations, and roundtrips that clean
   up after themselves.

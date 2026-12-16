@@ -1,23 +1,20 @@
 import { test } from "vite-plus/test";
 
-import { bootstrapRuntimeTokens, revokeFirstPartyToken } from "./support/bootstrap.js";
-import { assert } from "./support/harness.js";
-import { readBootstrapSecrets } from "./support/secrets.js";
+import { getSecondaryAccount } from "./support/bootstrap.js";
+import { assert, createLiveTokenClients } from "./support/harness.js";
+import { hasSecondaryToken } from "./support/secrets.js";
 
-test("credentialed bootstrap yields validated first-party and third-party tokens", async () => {
-  const bootstrapped = await bootstrapRuntimeTokens(readBootstrapSecrets());
+test("provisioned tokens identify the expected account pair", async () => {
+  const { authClient, oauthClient } = createLiveTokenClients();
 
-  try {
-    assert(
-      bootstrapped.firstParty.scope !== "two_factor",
-      "expected first-party token to be fully verified past the two-factor scope",
-    );
-    assert(
-      bootstrapped.firstParty.userId === bootstrapped.thirdParty.userId,
-      "expected first-party and third-party tokens for the same user",
-    );
-    assert(bootstrapped.thirdParty.app.id > 0, "expected owned third-party app id");
-  } finally {
-    await revokeFirstPartyToken(bootstrapped.firstParty.accessToken);
+  const [owner, app] = await Promise.all([
+    authClient.account.getInfo({}),
+    oauthClient.account.getInfo({}),
+  ]);
+
+  assert(owner.user_id === app.user_id, "Expected both tokens to belong to the same account");
+
+  if (hasSecondaryToken()) {
+    await getSecondaryAccount();
   }
 });

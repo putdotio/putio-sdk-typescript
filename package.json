@@ -37,7 +37,7 @@
   },
   "scripts": {
     "bootstrap:live-fixtures": "node ./scripts/bootstrap-live-fixtures.ts",
-    "bootstrap:tokens": "node ./scripts/bootstrap-tokens.ts",
+    "bootstrap:tokens": "vp pack && vp test run --config vitest.live.config.ts test/live/auth-credentials.test.ts",
     "build": "vp pack",
     "check": "effect-tsgo vp check .",
     "clean": "rm -rf .live-build .turbo coverage dist",

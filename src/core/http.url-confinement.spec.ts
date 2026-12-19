@@ -1,5 +1,14 @@
 import { Effect } from "effect";
-import fc from "fast-check";
+import {
+  array,
+  assert,
+  asyncProperty,
+  constantFrom,
+  oneof,
+  option,
+  property,
+  string,
+} from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
 import { jsonResponse, provideSdk } from "../../test/support/sdk-test.js";
@@ -77,18 +86,16 @@ const confinementViolation = (base: string, prefix: string, path: string): strin
   return undefined;
 };
 
-const tokenTail = fc
-  .array(fc.constantFrom(...delimiterTokens), { maxLength: 8 })
-  .map((tokens) => tokens.join(""));
+const tokenTail = array(constantFrom(...delimiterTokens), { maxLength: 8 }).map((tokens) =>
+  tokens.join(""),
+);
 
-const pathTail = fc.oneof(
-  fc.string({ unit: "binary" }),
+const pathTail = oneof(
+  string({ unit: "binary" }),
   tokenTail,
-  fc
-    .array(
-      fc.oneof(fc.constantFrom(...delimiterTokens), fc.string({ unit: "binary", maxLength: 3 })),
-    )
-    .map((parts) => parts.join("")),
+  array(oneof(constantFrom(...delimiterTokens), string({ unit: "binary", maxLength: 3 }))).map(
+    (parts) => parts.join(""),
+  ),
 );
 
 describe("request URL confinement", () => {
@@ -112,11 +119,11 @@ describe("request URL confinement", () => {
     expect(violations.slice(0, 10)).toEqual([]);
   }, 30_000);
 
-  it("keeps generated paths on the base origin and under their prefix", () => {
-    fc.assert(
-      fc.property(
-        fc.constantFrom(...bases),
-        fc.constantFrom(...prefixes),
+  it("keeps generated paths on the base origin and under their prefix", async () => {
+    await assert(
+      property(
+        constantFrom(...bases),
+        constantFrom(...prefixes),
         pathTail,
         (base, prefix, tail) => {
           expect(confinementViolation(base, prefix, prefix + tail)).toBeUndefined();
@@ -127,11 +134,11 @@ describe("request URL confinement", () => {
   });
 
   it("sends the access token only to the origin the request names", async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.constantFrom(...bases),
-        fc.option(fc.constantFrom(...bases), { nil: undefined }),
-        fc.constantFrom(undefined, { token: "token-456", type: "token" } as const),
+    await assert(
+      asyncProperty(
+        constantFrom(...bases),
+        option(constantFrom(...bases), { nil: undefined }),
+        constantFrom(undefined, { token: "token-456", type: "token" } as const),
         tokenTail,
         async (configBase, requestBase, auth, tail) => {
           const sent: Array<string> = [];

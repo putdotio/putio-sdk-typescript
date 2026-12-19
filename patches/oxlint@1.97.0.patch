@@ -1,0 +1,5 @@
+--- a/dist/lint.js
++++ b/dist/lint.js
+@@ -485 +485 @@
+-		else if (child !== null) {
++		else if (child != null) {

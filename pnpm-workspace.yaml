@@ -14,5 +14,3 @@ minimumReleaseAgeExclude:
   - "@effect/tsgo-*"
   - "@putdotio/*"
   - "@uinaf/*"
-patchedDependencies:
-  oxlint@1.97.0: patches/oxlint@1.97.0.patch

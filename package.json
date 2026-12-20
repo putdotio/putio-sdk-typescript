@@ -62,10 +62,10 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@effect/tsgo": "0.78.0",
+    "@effect/tsgo": "0.79.0",
     "@effect/vitest": "4.2.1",
     "@types/node": "^26.6.11",
-    "@uinaf/oxlint-config": "1.0.5",
+    "@uinaf/oxlint-config": "1.0.6",
     "@vitest/coverage-v8": "catalog:",
     "effect": "4.2.1",
     "fast-check": "^5.0.0",

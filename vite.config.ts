@@ -80,6 +80,7 @@ export default defineConfig({
     outDir: "dist",
     platform: "neutral",
     sourcemap: true,
+    unbundle: true,
   },
   staged: {
     "*.{js,ts,tsx,mjs,cjs,cts}": "effect-tsgo vp check --fix",

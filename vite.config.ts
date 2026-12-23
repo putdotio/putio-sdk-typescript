@@ -82,7 +82,7 @@ export default defineConfig({
     sourcemap: true,
   },
   staged: {
-    "*.{js,ts,tsx,mjs,cjs,cts}": "effect-tsgo vp check --fix",
+    "*.{js,ts,tsx,mjs,cjs,mts,cts}": "effect-tsgo vp check --fix",
   },
   test: {
     coverage: {

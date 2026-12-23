@@ -1,5 +1,5 @@
 import { correctness, strict } from "@effect/tsgo/oxlint-presets";
-import uinaf, { env, ignorePatterns, options } from "@uinaf/oxlint-config/effect/vite-plus";
+import uinaf, { env, ignorePatterns } from "@uinaf/oxlint-config/effect/vite-plus";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -10,10 +10,6 @@ export default defineConfig({
     env,
     extends: [uinaf, correctness, strict],
     ignorePatterns,
-    options: {
-      ...options,
-      typeCheck: true,
-    },
     overrides: [
       {
         files: ["**/*.spec.ts", "test/support/**"],

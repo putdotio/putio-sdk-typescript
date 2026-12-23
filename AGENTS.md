@@ -40,13 +40,7 @@ lives in [package.json](./package.json); the gate is `vp run verify`.
 
 ## Delivery
 
-Releases run automatically from [ci.yml](./.github/workflows/ci.yml) and
-[.releaserc.json](./.releaserc.json).
-
-- Explain required caller changes in the commit body for any breaking change.
-- Keep workflow name `ci.yml`, Environment `release`, and `package.json`
-  `repository` (`putdotio/putio-sdk-typescript`) unchanged; npm Trusted
-  Publishing matches all three.
+Explain required caller changes in the commit body for any breaking change.
 
 ## Effect
 

@@ -11,3 +11,4 @@ src/**/*.d.ts
 *.log
 *.tsbuildinfo
 .claude/worktrees/
+.vite-hooks/_/

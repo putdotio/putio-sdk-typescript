@@ -217,6 +217,48 @@ const runBrowserTarget = async (browserName: BrowserName, url: string, httpUrl: 
   }
 };
 
+const singleImportModules = {
+  buildFileXspfPlaylistUrl: ["core/errors.js", "core/url.js", "domains/file-urls.js"],
+  playbackState: ["domains/playback-state.js"],
+};
+
+const assertSingleImportBundle = async (
+  workspace: string,
+  name: string,
+  allowed: ReadonlyArray<string>,
+) => {
+  const entry = join(workspace, `${name}.js`);
+  await writeFile(entry, `import { ${name} } from "@putdotio/sdk";\nconsole.log(${name});\n`);
+
+  const included: Array<string> = [];
+  await build({
+    build: { rolldownOptions: { input: entry }, write: false },
+    configFile: false,
+    logLevel: "warn",
+    plugins: [
+      {
+        generateBundle: (_options, bundle) => {
+          for (const output of Object.values(bundle)) {
+            if (output.type === "chunk") {
+              included.push(...output.moduleIds);
+            }
+          }
+        },
+        name: "collect-included-modules",
+      },
+    ],
+    root: workspace,
+  });
+
+  const sdkModules = included.flatMap((id) => id.split("/@putdotio/sdk/dist/")[1] ?? []);
+
+  if (sdkModules.length === 0 || sdkModules.some((module) => !allowed.includes(module))) {
+    throw new Error(`Importing only ${name} bundles: ${sdkModules.join(", ") || "no SDK module"}`);
+  }
+
+  console.log(`single import ${name}: ${sdkModules.join(", ")}`);
+};
+
 const main = async () => {
   const context = await createCompatWorkspace("putio-sdk-compat-browser");
   let staticServer: StaticServer | undefined;
@@ -327,6 +369,10 @@ run().catch((error: unknown) => {
 
     try {
       await build();
+
+      for (const [name, allowed] of Object.entries(singleImportModules)) {
+        await assertSingleImportBundle(context.workspace, name, allowed);
+      }
     } finally {
       process.chdir(previousCwd);
     }

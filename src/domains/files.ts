@@ -29,6 +29,22 @@ import {
   requireRequestedBreadcrumbs,
 } from "../core/validation.js";
 import type { CursorSelection } from "../core/validation.js";
+import {
+  buildFileApiContentUrl,
+  buildFileApiDownloadUrl,
+  buildFileApiMp4DownloadUrl,
+  buildFileHlsStreamUrl,
+  buildFileXspfPlaylistUrl,
+  toOriginalFlag,
+} from "./file-urls.js";
+
+export {
+  buildFileApiContentUrl,
+  buildFileApiDownloadUrl,
+  buildFileApiMp4DownloadUrl,
+  buildFileHlsStreamUrl,
+  buildFileXspfPlaylistUrl,
+} from "./file-urls.js";
 
 const RequestedFlag = Schema.Literal(1);
 const NonNegativeFileIdSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
@@ -1031,13 +1047,6 @@ const hasMediaInfo = (
   readonly media_info: FileMediaInfo | null;
 } => "media_info" in value;
 
-const tunnelQuery = (useTunnel?: boolean) =>
-  useTunnel === false
-    ? {
-        notunnel: 1,
-      }
-    : {};
-
 const resolveRouteContext = (
   token?: string,
 ): Effect.Effect<
@@ -1073,9 +1082,6 @@ const resolveApiBaseUrl: Effect.Effect<string | URL, never, PutioSdkConfig> = Ef
   },
 );
 
-const toOriginalFlag = (playOriginal: boolean | undefined) =>
-  playOriginal === undefined ? undefined : playOriginal ? 1 : 0;
-
 const toUploadResult = (
   value: FileUploadEnvelope,
 ): Effect.Effect<FileUploadResult, PutioContractError> => {
@@ -1093,70 +1099,6 @@ const toUploadResult = (
     }),
   );
 };
-
-export const buildFileApiDownloadUrl = (
-  baseUrl: string | URL,
-  fileId: number,
-  options: FileApiDownloadUrlOptions,
-): string =>
-  buildPutioUrl(
-    baseUrl,
-    options.name
-      ? `/v2/files/${encodePathSegment(fileId)}/download/${encodePathSegment(options.name)}`
-      : `/v2/files/${encodePathSegment(fileId)}/download`,
-    {
-      ...tunnelQuery(options.useTunnel),
-      oauth_token: options.downloadToken,
-    },
-  );
-
-export const buildFileApiContentUrl = (
-  baseUrl: string | URL,
-  fileId: number,
-  options: FileDirectAccessOptions,
-): string =>
-  buildPutioUrl(baseUrl, `/v2/files/${encodePathSegment(fileId)}/stream`, {
-    ...tunnelQuery(options.useTunnel),
-    oauth_token: options.downloadToken,
-  });
-
-export const buildFileApiMp4DownloadUrl = (
-  baseUrl: string | URL,
-  fileId: number,
-  options: FileApiMp4DownloadUrlOptions,
-): string =>
-  buildPutioUrl(
-    baseUrl,
-    options.name
-      ? `/v2/files/${encodePathSegment(fileId)}/mp4/download/${encodePathSegment(options.name)}`
-      : `/v2/files/${encodePathSegment(fileId)}/mp4/download`,
-    {
-      ...tunnelQuery(options.useTunnel),
-      convert: options.convert ? 1 : undefined,
-      oauth_token: options.downloadToken,
-    },
-  );
-
-export const buildFileHlsStreamUrl = (
-  baseUrl: string | URL,
-  fileId: number,
-  options: FileHlsStreamUrlOptions,
-): string =>
-  buildPutioUrl(baseUrl, `/v2/files/${encodePathSegment(fileId)}/hls/media.m3u8`, {
-    max_subtitle_count: options.maxSubtitleCount,
-    oauth_token: options.downloadToken,
-    original: toOriginalFlag(options.playOriginal),
-    subtitle_languages: joinCsv(options.subtitleLanguages),
-  });
-
-export const buildFileXspfPlaylistUrl = (
-  baseUrl: string | URL,
-  fileId: number,
-  options: FileXspfPlaylistUrlOptions,
-): string =>
-  buildPutioUrl(baseUrl, `/v2/files/${encodePathSegment(fileId)}/xspf`, {
-    oauth_token: options.downloadToken,
-  });
 
 export const createFileUploadFormData = (input: FileUploadInput): FormData => {
   const formData = new FormData();

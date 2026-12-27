@@ -56,6 +56,7 @@
     "test:compat:node": "node ./scripts/test-compat-node.ts",
     "test:live": "vp pack && vp test run --config vitest.live.config.ts",
     "test:live:targets": "vp pack && node ./scripts/test-live-targets.ts",
+    "test:putemu": "vp pack && node --test test/putemu.test.ts",
     "validate:routes": "vp pack && vp run validate:routes:packed",
     "validate:routes:packed": "node ./scripts/validate-route-matrix.ts",
     "verify": "vp pack && effect-tsgo vp check . && vp run lint:package:packed && knip && knip --production --no-gitignore && vp run validate:routes:packed && vp test run --coverage"

@@ -21,6 +21,12 @@ vp run test:compat
 `vp run test:compat:browser:install`, and on Linux Playwright OS libraries
 (`pnpm exec playwright install-deps`).
 
+## Offline file tests
+
+Run `brew install putdotio/tap/putemu`, then `putemu start` in a separate
+terminal. Run `vp run test:putemu` to upload, page through and move files with
+the built SDK. The test creates and closes its own world on loopback.
+
 ## Live Tests
 
 Live tests are opt-in and call the real put.io API. Use them for behavior the

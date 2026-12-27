@@ -1,4 +1,10 @@
-import { Effect, Fiber, Redacted, Tracer } from "effect";
+import { openAsBlob } from "node:fs";
+import { mkdtemp, open, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { Effect, Fiber, Predicate, Redacted, Tracer } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 
 import { expectFailure, provideSdk } from "../../test/support/sdk-test.js";
@@ -928,4 +934,54 @@ describe("sdk core http", () => {
       expect(requestCount).toBe(0);
     }),
   );
+
+  it("streams a multipart file without holding it in memory", async () => {
+    const fileSize = 256 * 1024 * 1024;
+    const directory = await mkdtemp(join(tmpdir(), "putio-sdk-upload-"));
+    let received = 0;
+    let peak = 0;
+
+    const server = createServer((request, response) => {
+      request.on("data", (chunk: Buffer) => {
+        received += chunk.length;
+        peak = Math.max(peak, process.memoryUsage().arrayBuffers);
+      });
+      request.on("end", () => response.end(JSON.stringify({ status: "OK" })));
+    });
+
+    try {
+      const path = join(directory, "sparse.bin");
+      const file = await open(path, "w");
+      await file.truncate(fileSize);
+      await file.close();
+
+      await new Promise<void>((resolve) => {
+        server.listen(0, "127.0.0.1", resolve);
+      });
+      const address = server.address();
+
+      if (address === null || Predicate.isString(address)) {
+        throw new Error("Upload server did not bind a TCP port.");
+      }
+
+      const body = new FormData();
+      body.append("file", await openAsBlob(path));
+
+      const response = await Effect.runPromise(
+        makePutioFetchClient().execute({
+          body,
+          headers: new Headers(),
+          method: "POST",
+          url: `http://127.0.0.1:${address.port}/`,
+        }),
+      );
+
+      expect(response.status).toBe(200);
+      expect(received).toBeGreaterThan(fileSize);
+      expect(peak).toBeLessThan(fileSize / 2);
+    } finally {
+      server.close();
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
 });

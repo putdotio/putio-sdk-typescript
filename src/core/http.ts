@@ -105,6 +105,9 @@ export const makePutioFetchLayer = (
 
 const decodeJsonText = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
 
+const isMultipartBody = (body: BodyInit | undefined) =>
+  Schema.is(Schema.instanceOf(FormData))(body);
+
 export const makePutioFetchClient = (
   fetchImplementation: typeof globalThis.fetch = globalThis.fetch,
 ): PutioHttpClientService => ({
@@ -122,6 +125,7 @@ export const makePutioFetchClient = (
           body: request.body ?? null,
           headers: request.headers,
           method: request.method,
+          redirect: isMultipartBody(request.body) ? "error" : "follow",
           signal: controller.signal,
         });
 

@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { test } from "node:test";
+
+import { Effect, Layer, Schema } from "effect";
+
+import { createPutioSdkEffectClient, makePutioFetchLayer, putioSdkLayer } from "../dist/index.js";
+
+const readWorld = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      token: Schema.String,
+      url: Schema.String.check(Schema.isPattern(/^http:\/\/127\.0\.0\.1:\d+$/)),
+    }),
+  ),
+);
+
+await test("uploaded files keep their IDs across pages and moves", async (t) => {
+  const { token, url } = readWorld(
+    execFileSync("putemu", ["world", "--json"], { encoding: "utf8" }),
+  );
+
+  t.after(() => {
+    execFileSync("putemu", ["close", "--port", new URL(url).port]);
+  });
+
+  const local = Layer.merge(
+    putioSdkLayer({ accessToken: token, baseUrl: url, uploadBaseUrl: url }),
+    makePutioFetchLayer(async (input, init) => {
+      const request = new Request(input, init);
+      assert.equal(new URL(request.url).origin, url);
+
+      return fetch(request, { redirect: "error" });
+    }),
+  );
+
+  const { files } = createPutioSdkEffectClient();
+
+  const journey = Effect.gen(function* () {
+    const folder = yield* files.createFolder({ name: "Inbox", parent_id: 0 });
+    const ids: Array<number> = [];
+
+    for (const name of ["a.txt", "b.txt", "c.txt"]) {
+      const file = new File([name], name, { type: "text/plain" });
+      const upload = yield* files.upload({ file, fileName: name, parentId: folder.id });
+      assert.equal(upload.type, "file");
+      ids.push(upload.file.id);
+    }
+
+    const first = yield* files.list(folder.id, { per_page: 2, sort_by: "NAME_ASC" });
+    assert.ok(first.cursor);
+    assert.equal(first.files.length, 2);
+    const last = yield* files.continue(first.cursor);
+    assert.equal(last.cursor, null);
+    assert.deepEqual(
+      [...first.files, ...last.files].map((file) => file.id),
+      ids,
+    );
+
+    const moved = last.files[0];
+    assert.ok(moved);
+    assert.deepEqual(yield* files.move([moved.id], 0), []);
+    const remaining = yield* files.list(folder.id, { sort_by: "NAME_ASC" });
+    assert.deepEqual(
+      remaining.files.map((file) => file.id),
+      ids.slice(0, 2),
+    );
+    assert.equal((yield* files.get({ id: moved.id })).parent_id, 0);
+  });
+
+  await Effect.runPromise(Effect.provide(journey, local));
+});

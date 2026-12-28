@@ -27,6 +27,17 @@ describe("oauth domain", () => {
 
   it.effect("covers oauth endpoints and URL helpers", () =>
     Effect.gen(function* () {
+      const app = {
+        callback: "https://example.com/callback",
+        description: "SDK app",
+        has_icon: false,
+        hidden: false,
+        id: 9,
+        name: "SDK app",
+        secret: "secret",
+        website: "https://example.com",
+      };
+
       expect(
         buildOAuthAuthorizeUrl({
           oauthToken: "token-123",
@@ -52,23 +63,7 @@ describe("oauth domain", () => {
       expect(
         yield* provideSdk(
           queryOAuthApps(),
-          () =>
-            jsonResponse({
-              apps: [
-                {
-                  callback: "https://example.com/callback",
-                  description: "SDK app",
-                  has_icon: false,
-                  hidden: false,
-                  id: 9,
-                  name: "SDK app",
-                  secret: "secret",
-                  users: 10,
-                  website: "https://example.com",
-                },
-              ],
-              status: "OK",
-            }),
+          () => jsonResponse({ apps: [{ ...app, users: 10 }], status: "OK" }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
@@ -79,20 +74,7 @@ describe("oauth domain", () => {
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/oauth/apps/9/edit");
 
-            return jsonResponse({
-              app: {
-                callback: "https://example.com/callback",
-                description: "SDK app",
-                has_icon: false,
-                hidden: false,
-                id: 9,
-                name: "SDK app",
-                secret: "secret",
-                website: "https://example.com",
-              },
-              status: "OK",
-              token: "token-123",
-            });
+            return jsonResponse({ app, status: "OK", token: "token-123" });
           },
           { accessToken: "token-123" },
         ),
@@ -104,20 +86,7 @@ describe("oauth domain", () => {
           (request) => {
             expect(request.url).toBe("https://api.put.io/v2/oauth/apps/9");
 
-            return jsonResponse({
-              app: {
-                callback: "https://example.com/callback",
-                description: "SDK app",
-                has_icon: false,
-                hidden: false,
-                id: 9,
-                name: "SDK app",
-                secret: "secret",
-                website: "https://example.com",
-              },
-              status: "OK",
-              token: "token-123",
-            });
+            return jsonResponse({ app, status: "OK", token: "token-123" });
           },
           { accessToken: "token-123" },
         ),
@@ -151,19 +120,7 @@ describe("oauth domain", () => {
             expect(body.get("name")).toBe("SDK app");
             expect(body.get("hidden")).toBe("true");
 
-            return jsonResponse({
-              app: {
-                callback: "https://example.com/callback",
-                description: "SDK app",
-                has_icon: false,
-                hidden: true,
-                id: 9,
-                name: "SDK app",
-                secret: "secret",
-                website: "https://example.com",
-              },
-              status: "OK",
-            });
+            return jsonResponse({ app: { ...app, hidden: true }, status: "OK" });
           },
           { accessToken: "token-123" },
         ),

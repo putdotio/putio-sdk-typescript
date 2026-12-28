@@ -198,26 +198,20 @@ describe("sharing domain", () => {
         { accessToken: "token-123" },
       );
 
+      const share = {
+        created_at: "2026-03-17",
+        expiration_date: "2026-04-17",
+        id: 1,
+        owner: { name: "put.io" },
+        push_token: "push",
+        token: "public-token",
+        user_file: { file_type: "FOLDER", id: 7, name: "Shared" },
+      };
+
       expect(
         yield* provideSdk(
           createPublicShare(7),
-          () =>
-            jsonResponse({
-              public_share: {
-                created_at: "2026-03-17",
-                expiration_date: "2026-04-17",
-                id: 1,
-                owner: { name: "put.io" },
-                push_token: "push",
-                token: "public-token",
-                user_file: {
-                  file_type: "FOLDER",
-                  id: 7,
-                  name: "Shared",
-                },
-              },
-              status: "OK",
-            }),
+          () => jsonResponse({ public_share: share, status: "OK" }),
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ id: 1 });
@@ -225,25 +219,7 @@ describe("sharing domain", () => {
       expect(
         yield* provideSdk(
           listPublicShares(),
-          () =>
-            jsonResponse({
-              public_shares: [
-                {
-                  created_at: "2026-03-17",
-                  expiration_date: "2026-04-17",
-                  id: 1,
-                  owner: { name: "put.io" },
-                  push_token: "push",
-                  token: "public-token",
-                  user_file: {
-                    file_type: "FOLDER",
-                    id: 7,
-                    name: "Shared",
-                  },
-                },
-              ],
-              status: "OK",
-            }),
+          () => jsonResponse({ public_shares: [share], status: "OK" }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
@@ -251,23 +227,7 @@ describe("sharing domain", () => {
       expect(
         yield* provideSdk(
           getPublicShare(),
-          () =>
-            jsonResponse({
-              public_share: {
-                created_at: "2026-03-17",
-                expiration_date: "2026-04-17",
-                id: 1,
-                owner: { name: "put.io" },
-                push_token: "push",
-                token: "public-token",
-                user_file: {
-                  file_type: "FOLDER",
-                  id: 7,
-                  name: "Shared",
-                },
-              },
-              status: "OK",
-            }),
+          () => jsonResponse({ public_share: share, status: "OK" }),
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ token: "public-token" });

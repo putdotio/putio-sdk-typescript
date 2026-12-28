@@ -4,6 +4,8 @@ import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
 import { sharedFile, itSendsOkOnly } from "../../test/support/domain-fixtures.js";
 import {
+  expectRoute,
+  jsonRoute,
   expectInvalidInputs,
   expectFailure,
   getFormBody,
@@ -138,6 +140,8 @@ describe("sharing domain", () => {
             },
           }),
           (request) => {
+            expectRoute(request, "POST", "/v2/files/share");
+
             expect(getFormBody(request).get("friends")).toBe("everyone");
 
             return jsonResponse({ status: "OK" });
@@ -193,11 +197,10 @@ describe("sharing domain", () => {
       expect(
         yield* provideSdk(
           listSharedFiles(),
-          () =>
-            jsonResponse({
-              shared: [{ ...sharedFile, shared_with: "everyone" }],
-              status: "OK",
-            }),
+          jsonRoute("GET", "/v2/files/shared", {
+            shared: [{ ...sharedFile, shared_with: "everyone" }],
+            status: "OK",
+          }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
@@ -209,14 +212,13 @@ describe("sharing domain", () => {
       expect(
         yield* provideSdk(
           getSharedWith(7),
-          () =>
-            jsonResponse({
-              share_type: "friends",
-              shares: [
-                { share_id: 1, user_avatar_url: "https://put.io/avatar.png", user_name: "Altay" },
-              ],
-              status: "OK",
-            }),
+          jsonRoute("GET", "/v2/files/7/shared-with-v2", {
+            share_type: "friends",
+            shares: [
+              { share_id: 1, user_avatar_url: "https://put.io/avatar.png", user_name: "Altay" },
+            ],
+            status: "OK",
+          }),
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ share_type: "friends" });
@@ -230,6 +232,8 @@ describe("sharing domain", () => {
           fileId: 7,
         }),
         (request) => {
+          expectRoute(request, "POST", "/v2/files/7/unshare");
+
           expect(getFormBody(request).get("shares")).toBe("everyone");
 
           return jsonResponse({ status: "OK" });
@@ -257,7 +261,7 @@ describe("sharing domain", () => {
       expect(
         yield* provideSdk(
           createPublicShare(7),
-          () => jsonResponse({ public_share: share, status: "OK" }),
+          jsonRoute("POST", "/v2/public_share/7", { public_share: share, status: "OK" }),
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ id: 1 });
@@ -269,7 +273,7 @@ describe("sharing domain", () => {
       expect(
         yield* provideSdk(
           listPublicShares(),
-          () => jsonResponse({ public_shares: [share], status: "OK" }),
+          jsonRoute("GET", "/v2/public_share/list", { public_shares: [share], status: "OK" }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
@@ -281,7 +285,7 @@ describe("sharing domain", () => {
       expect(
         yield* provideSdk(
           getPublicShare(),
-          () => jsonResponse({ public_share: share, status: "OK" }),
+          jsonRoute("GET", "/v2/public_share", { public_share: share, status: "OK" }),
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ token: "public-token" });
@@ -297,6 +301,7 @@ describe("sharing domain", () => {
             total: 1,
           }),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe(
               "https://api.put.io/v2/public_share/files/list?parent_id=7&total=1",
             );
@@ -322,6 +327,7 @@ describe("sharing domain", () => {
         yield* provideSdk(
           continuePublicShareFiles("cursor-1", { per_page: 2 }),
           (request) => {
+            expect(request.method).toBe("POST");
             expect(request.url).toBe(
               "https://api.put.io/v2/public_share/files/list/continue?per_page=2",
             );
@@ -346,7 +352,10 @@ describe("sharing domain", () => {
       expect(
         yield* provideSdk(
           getPublicShareFileUrl(7),
-          () => jsonResponse({ status: "OK", url: "https://download.put.io/public-share" }),
+          jsonRoute("GET", "/v2/public_share/files/7/url", {
+            status: "OK",
+            url: "https://download.put.io/public-share",
+          }),
           { accessToken: "token-123" },
         ),
       ).toBe("https://download.put.io/public-share");

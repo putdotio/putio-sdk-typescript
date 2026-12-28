@@ -2,6 +2,8 @@ import { Effect } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  expectRoute,
+  jsonRoute,
   expectInvalidInputs,
   getFormBody,
   jsonResponse,
@@ -18,11 +20,10 @@ describe("zips domain", () => {
       expect(
         yield* provideSdk(
           listZips(),
-          () =>
-            jsonResponse({
-              status: "OK",
-              zips: [{ created_at: "2026-03-17", id: 1 }],
-            }),
+          jsonRoute("GET", "/v2/zips/list", {
+            status: "OK",
+            zips: [{ created_at: "2026-03-17", id: 1 }],
+          }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
@@ -39,6 +40,8 @@ describe("zips domain", () => {
             file_ids: [1],
           }),
           (request) => {
+            expectRoute(request, "POST", "/v2/zips/create");
+
             const body = getFormBody(request);
             expect(body.get("cursor")).toBe("cursor-1");
             expect(body.get("exclude_ids")).toBe("2");
@@ -57,15 +60,14 @@ describe("zips domain", () => {
       expect(
         yield* provideSdk(
           getZip(9),
-          () =>
-            jsonResponse({
-              id: 9,
-              missing_files: [],
-              size: 100,
-              status: "OK",
-              url: "https://download.put.io/zip",
-              zip_status: "DONE",
-            }),
+          jsonRoute("GET", "/v2/zips/9", {
+            id: 9,
+            missing_files: [],
+            size: 100,
+            status: "OK",
+            url: "https://download.put.io/zip",
+            zip_status: "DONE",
+          }),
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ zip_status: "DONE" });

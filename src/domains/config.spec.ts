@@ -7,6 +7,7 @@ import { PutioHttpClient, putioSdkLayer } from "../core/http.js";
 import type { PutioSdkContext, PutioSdkOptions } from "../core/http.js";
 
 import {
+  expectRoute,
   expectFailure,
   getJsonBody,
   jsonResponse,
@@ -179,13 +180,16 @@ describe("config domain", () => {
       expect(
         yield* provideSdk(
           readConfigWith(JsonObjectSchema),
-          () =>
-            jsonResponse({
+          (request) => {
+            expect(request.method).toBe("GET");
+
+            return jsonResponse({
               config: {
                 locale: "en",
               },
               status: "OK",
-            }),
+            });
+          },
           { accessToken: "token-123" },
         ),
       ).toEqual({ locale: "en" });
@@ -209,6 +213,8 @@ describe("config domain", () => {
         yield* provideSdk(
           writeConfig(trackedConfig),
           (request) => {
+            expectRoute(request, "PUT", "/v2/config");
+
             Object.defineProperty(configInput, "locale", { value: "tr" });
             expect(getJsonBody(request)).toEqual({
               config: {
@@ -231,6 +237,7 @@ describe("config domain", () => {
         yield* provideSdk(
           getConfigKey("theme"),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe("https://api.put.io/v2/config/theme");
 
             return jsonResponse({ status: "OK", value: "dark" });
@@ -300,6 +307,8 @@ describe("config domain", () => {
         yield* provideSdk(
           setConfigKey("theme", "light"),
           (request) => {
+            expectRoute(request, "PUT", "/v2/config/theme");
+
             expect(getJsonBody(request)).toEqual({
               value: "light",
             });
@@ -315,9 +324,15 @@ describe("config domain", () => {
   it.effect("deletes a config key", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(deleteConfigKey("theme"), () => jsonResponse({ status: "OK" }), {
-          accessToken: "token-123",
-        }),
+        yield* provideSdk(
+          deleteConfigKey("theme"),
+          (request) => {
+            expect(request.method).toBe("DELETE");
+
+            return jsonResponse({ status: "OK" });
+          },
+          { accessToken: "token-123" },
+        ),
       ).toEqual({ status: "OK" });
     }),
   );

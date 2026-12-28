@@ -4,6 +4,8 @@ import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
 import { badCursorFailure } from "../../test/support/domain-fixtures.js";
 import {
+  expectRoute,
+  jsonRoute,
   expectInvalidInputs,
   arrayBufferResponse,
   expectFailure,
@@ -78,6 +80,7 @@ describe("transfers domain", () => {
             per_page: 2,
           }),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe("https://api.put.io/v2/transfers/list?per_page=2");
 
             return jsonResponse({
@@ -99,6 +102,7 @@ describe("transfers domain", () => {
         yield* provideSdk(
           continueTransfers("cursor-1", { per_page: 3 }),
           (request) => {
+            expect(request.method).toBe("POST");
             expect(request.url).toBe("https://api.put.io/v2/transfers/list/continue?per_page=3");
             expect(getFormBody(request).get("cursor")).toBe("cursor-1");
 
@@ -117,9 +121,11 @@ describe("transfers domain", () => {
   it.effect("gets a transfer", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(getTransfer(11), () => jsonResponse({ status: "OK", transfer }), {
-          accessToken: "token-123",
-        }),
+        yield* provideSdk(
+          getTransfer(11),
+          jsonRoute("GET", "/v2/transfers/11", { status: "OK", transfer }),
+          { accessToken: "token-123" },
+        ),
       ).toMatchObject({ id: 11 });
     }),
   );
@@ -146,9 +152,11 @@ describe("transfers domain", () => {
   it.effect("counts transfers", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(countTransfers(), () => jsonResponse({ count: 3, status: "OK" }), {
-          accessToken: "token-123",
-        }),
+        yield* provideSdk(
+          countTransfers(),
+          jsonRoute("GET", "/v2/transfers/count", { count: 3, status: "OK" }),
+          { accessToken: "token-123" },
+        ),
       ).toBe(3);
     }),
   );
@@ -159,6 +167,8 @@ describe("transfers domain", () => {
         yield* provideSdk(
           getTransferInfo(["https://example.com/a", "https://example.com/b"]),
           (request) => {
+            expectRoute(request, "POST", "/v2/transfers/info");
+
             expect(getFormBody(request).get("urls")).toBe(
               "https://example.com/a\nhttps://example.com/b",
             );
@@ -193,6 +203,8 @@ describe("transfers domain", () => {
             url: "https://example.com/file",
           }),
           (request) => {
+            expectRoute(request, "POST", "/v2/transfers/add");
+
             const body = getFormBody(request);
             expect(body.get("callback_url")).toBe("https://example.com/callback");
             expect(body.get("save_parent_id")).toBe("5");
@@ -220,6 +232,8 @@ describe("transfers domain", () => {
             },
           ]),
           (request) => {
+            expectRoute(request, "POST", "/v2/transfers/add-multi");
+
             expect(getFormBody(request).get("urls")).toBe(
               JSON.stringify([
                 { url: "https://example.com/a" },
@@ -248,6 +262,7 @@ describe("transfers domain", () => {
             transferId: 11,
           }),
           (request) => {
+            expect(request.method).toBe("POST");
             expect(request.url).toBe("https://api.put.io/v2/transfers/add-trackers/11");
             expect(getFormBody(request).get("trackers")).toBe(
               "udp://tracker.example:80,https://tracker.example/announce",
@@ -266,6 +281,8 @@ describe("transfers domain", () => {
       yield* provideSdk(
         removeTransfers({ ids: [11, 12] }),
         (request) => {
+          expect(request.method).toBe("POST");
+
           const body = getFormBody(request);
           expect(request.url).toBe("https://api.put.io/v2/transfers/remove");
           expect(body.get("transfer_ids")).toBe("11,12");
@@ -306,6 +323,8 @@ describe("transfers domain", () => {
     provideSdk(
       cancelTransfers([11, 12]),
       (request) => {
+        expectRoute(request, "POST", "/v2/transfers/cancel");
+
         expect(getFormBody(request).get("transfer_ids")).toBe("11,12");
 
         return jsonResponse({ status: "OK" });
@@ -320,6 +339,7 @@ describe("transfers domain", () => {
         yield* provideSdk(
           cleanTransfers([11]),
           (request) => {
+            expect(request.method).toBe("POST");
             expect(getFormBody(request).get("transfer_ids")).toBe("11");
 
             return jsonResponse({ deleted_ids: [11], status: "OK" });
@@ -336,6 +356,8 @@ describe("transfers domain", () => {
         yield* provideSdk(
           retryTransfer(11),
           (request) => {
+            expectRoute(request, "POST", "/v2/transfers/retry");
+
             expect(getFormBody(request).get("id")).toBe("11");
 
             return jsonResponse({ status: "OK", transfer });
@@ -350,6 +372,8 @@ describe("transfers domain", () => {
     provideSdk(
       reannounceTransfer(11),
       (request) => {
+        expectRoute(request, "POST", "/v2/transfers/reannounce");
+
         expect(getFormBody(request).get("id")).toBe("11");
 
         return jsonResponse({ status: "OK" });
@@ -362,6 +386,8 @@ describe("transfers domain", () => {
     provideSdk(
       stopTransferRecording(11),
       (request) => {
+        expectRoute(request, "POST", "/v2/transfers/stop-recording");
+
         expect(getFormBody(request).get("transfer_id")).toBe("11");
 
         return jsonResponse({ status: "OK" });

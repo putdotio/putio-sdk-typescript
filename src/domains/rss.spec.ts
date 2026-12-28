@@ -2,6 +2,8 @@ import { Effect } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  expectRoute,
+  jsonRoute,
   expectInvalidInputs,
   getFormBody,
   jsonResponse,
@@ -54,9 +56,11 @@ describe("rss domain", () => {
   it.effect("lists RSS feeds", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(listRssFeeds(), () => jsonResponse({ feeds: [rssFeed], status: "OK" }), {
-          accessToken: "token-123",
-        }),
+        yield* provideSdk(
+          listRssFeeds(),
+          jsonRoute("GET", "/v2/rss/list", { feeds: [rssFeed], status: "OK" }),
+          { accessToken: "token-123" },
+        ),
       ).toHaveLength(1);
     }),
   );
@@ -64,9 +68,11 @@ describe("rss domain", () => {
   it.effect("gets an RSS feed", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(getRssFeed(1), () => jsonResponse({ feed: rssFeed, status: "OK" }), {
-          accessToken: "token-123",
-        }),
+        yield* provideSdk(
+          getRssFeed(1),
+          jsonRoute("GET", "/v2/rss/1", { feed: rssFeed, status: "OK" }),
+          { accessToken: "token-123" },
+        ),
       ).toMatchObject({ id: 1 });
     }),
   );
@@ -83,6 +89,8 @@ describe("rss domain", () => {
             title: "SDK Feed",
           }),
           (request) => {
+            expectRoute(request, "POST", "/v2/rss/create");
+
             const body = getFormBody(request);
             expect(body.get("delete_old_files")).toBe("on");
             expect(body.get("dont_process_whole_feed")).toBeNull();
@@ -128,6 +136,8 @@ describe("rss domain", () => {
             unwanted_keywords: "spam",
           }),
           (request) => {
+            expectRoute(request, "POST", "/v2/rss/1");
+
             const body = getFormBody(request);
             expect(body.get("delete_old_files")).toBe("false");
             expect(body.get("dont_process_whole_feed")).toBe("true");
@@ -165,22 +175,21 @@ describe("rss domain", () => {
       expect(
         yield* provideSdk(
           listRssFeedItems(1),
-          () =>
-            jsonResponse({
-              feed: rssFeed,
-              items: [
-                {
-                  detected_date: "2026-03-17",
-                  id: 1,
-                  is_failed: true,
-                  failure_reason: "bad feed",
-                  processed_at: "2026-03-17",
-                  publish_date: null,
-                  title: "Episode 1",
-                },
-              ],
-              status: "OK",
-            }),
+          jsonRoute("GET", "/v2/rss/1/items", {
+            feed: rssFeed,
+            items: [
+              {
+                detected_date: "2026-03-17",
+                id: 1,
+                is_failed: true,
+                failure_reason: "bad feed",
+                processed_at: "2026-03-17",
+                publish_date: null,
+                title: "Episode 1",
+              },
+            ],
+            status: "OK",
+          }),
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ items: [expect.objectContaining({ id: 1 })] });

@@ -4,6 +4,7 @@ import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
 import { sharedFile, itSendsOkOnly } from "../../test/support/domain-fixtures.js";
 import {
+  expectInvalidInputs,
   expectFailure,
   getFormBody,
   jsonResponse,
@@ -313,68 +314,47 @@ describe("sharing domain", () => {
   );
 
   it.effect("rejects invalid sharing inputs before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        // @ts-expect-error JavaScript callers can provide null instead of a request object.
-        Effect.exit(provideSdk(cloneSharedFiles(null), handler)),
-        Effect.exit(provideSdk(cloneSharedFiles({ cursor: "" }), handler)),
-        Effect.exit(provideSdk(cloneSharedFiles({ ids: [0] }), handler)),
-        Effect.exit(provideSdk(cloneSharedFiles({ ids: [7], parentId: -1 }), handler)),
-        // @ts-expect-error A clone needs a cursor or file IDs.
-        Effect.exit(provideSdk(cloneSharedFiles({}), handler)),
-        // @ts-expect-error Excluded IDs alone select nothing.
-        Effect.exit(provideSdk(cloneSharedFiles({ excludeIds: [7] }), handler)),
-        Effect.exit(provideSdk(cloneSharedFiles({ ids: [] }), handler)),
-        // @ts-expect-error A share needs a cursor or file IDs.
-        Effect.exit(provideSdk(shareFiles({ target: { type: "everyone" } }), handler)),
-        Effect.exit(provideSdk(shareFiles({ ids: [], target: { type: "everyone" } }), handler)),
-        // @ts-expect-error Public share lists sort by the file sort values.
-        Effect.exit(provideSdk(listPublicShareFiles({ sort_by: "NEWEST" }), handler)),
-        // @ts-expect-error Public share lists sort by the file sort values.
-        Effect.exit(provideSdk(listPublicShareFiles({ sort: "NEWEST" }), handler)),
-        Effect.exit(provideSdk(getSharingCloneInfo(0), handler)),
-        // @ts-expect-error JavaScript callers can provide null instead of a request object.
-        Effect.exit(provideSdk(shareFiles(null), handler)),
-        Effect.exit(provideSdk(shareFiles({ ids: [0], target: { type: "everyone" } }), handler)),
-        Effect.exit(
-          provideSdk(
-            shareFiles({
-              ids: [7],
-              target: { friendNames: [""], type: "friends" },
-            }),
-            handler,
-          ),
-        ),
-        Effect.exit(provideSdk(getSharedWith(0), handler)),
-        Effect.exit(provideSdk(unshareFile({ fileId: 0 }), handler)),
-        Effect.exit(provideSdk(unshareFile({ fileId: 7, shares: [0] }), handler)),
-        Effect.exit(provideSdk(createPublicShare(0), handler)),
-        Effect.exit(provideSdk(deletePublicShare(0), handler)),
-        // @ts-expect-error JavaScript callers can provide null instead of a query object.
-        Effect.exit(provideSdk(listPublicShareFiles(null), handler)),
-        Effect.exit(provideSdk(listPublicShareFiles({ parent_id: -1 }), handler)),
-        Effect.exit(provideSdk(listPublicShareFiles({ per_page: 0 }), handler)),
-        Effect.exit(provideSdk(continuePublicShareFiles(""), handler)),
-        // @ts-expect-error JavaScript callers can provide null instead of a query object.
-        Effect.exit(provideSdk(continuePublicShareFiles("cursor", null), handler)),
-        Effect.exit(provideSdk(continuePublicShareFiles("cursor", { per_page: 0 }), handler)),
-        Effect.exit(provideSdk(getPublicShareFileUrl(0), handler)),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs([
+      // @ts-expect-error JavaScript callers can provide null instead of a request object.
+      cloneSharedFiles(null),
+      cloneSharedFiles({ cursor: "" }),
+      cloneSharedFiles({ ids: [0] }),
+      cloneSharedFiles({ ids: [7], parentId: -1 }),
+      // @ts-expect-error A clone needs a cursor or file IDs.
+      cloneSharedFiles({}),
+      // @ts-expect-error Excluded IDs alone select nothing.
+      cloneSharedFiles({ excludeIds: [7] }),
+      cloneSharedFiles({ ids: [] }),
+      // @ts-expect-error A share needs a cursor or file IDs.
+      shareFiles({ target: { type: "everyone" } }),
+      shareFiles({ ids: [], target: { type: "everyone" } }),
+      // @ts-expect-error Public share lists sort by the file sort values.
+      listPublicShareFiles({ sort_by: "NEWEST" }),
+      // @ts-expect-error Public share lists sort by the file sort values.
+      listPublicShareFiles({ sort: "NEWEST" }),
+      getSharingCloneInfo(0),
+      // @ts-expect-error JavaScript callers can provide null instead of a request object.
+      shareFiles(null),
+      shareFiles({ ids: [0], target: { type: "everyone" } }),
+      shareFiles({
+        ids: [7],
+        target: { friendNames: [""], type: "friends" },
+      }),
+      getSharedWith(0),
+      unshareFile({ fileId: 0 }),
+      unshareFile({ fileId: 7, shares: [0] }),
+      createPublicShare(0),
+      deletePublicShare(0),
+      // @ts-expect-error JavaScript callers can provide null instead of a query object.
+      listPublicShareFiles(null),
+      listPublicShareFiles({ parent_id: -1 }),
+      listPublicShareFiles({ per_page: 0 }),
+      continuePublicShareFiles(""),
+      // @ts-expect-error JavaScript callers can provide null instead of a query object.
+      continuePublicShareFiles("cursor", null),
+      continuePublicShareFiles("cursor", { per_page: 0 }),
+      getPublicShareFileUrl(0),
+    ]),
   );
 
   it.effect("requires the breadcrumbs a public share list asked for", () =>

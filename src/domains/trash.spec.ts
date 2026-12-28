@@ -1,11 +1,12 @@
 import { Effect } from "effect";
 import type { Schema } from "effect";
 import { createPutioSdkEffectClient } from "../core/client.js";
-import { PutioOperationError, PutioContractError, PutioValidationError } from "../core/errors.js";
+import { PutioOperationError, PutioContractError } from "../core/errors.js";
 import { describe, expect, it } from "@effect/vitest";
 
 import { badCursorFailure, itSendsOkOnly } from "../../test/support/domain-fixtures.js";
 import {
+  expectInvalidInputs,
   expectFailure,
   getFormBody,
   jsonResponse,
@@ -95,54 +96,28 @@ describe("trash domain", () => {
   );
 
   it.effect("rejects invalid trash inputs before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        // @ts-expect-error JavaScript callers can provide null instead of a query object.
-        Effect.exit(provideSdk(listTrash(null), handler)),
-        Effect.exit(provideSdk(listTrash({ per_page: 0 }), handler)),
-        // @ts-expect-error JavaScript callers can provide unknown query properties.
-        Effect.exit(provideSdk(listTrash({ unexpected: true }), handler)),
-        Effect.exit(provideSdk(continueTrash(""), handler)),
-        Effect.exit(provideSdk(continueTrash("cursor", { per_page: 0 }), handler)),
-        // @ts-expect-error JavaScript callers can provide null instead of a query object.
-        Effect.exit(provideSdk(continueTrash("cursor", null), handler)),
-        // @ts-expect-error JavaScript callers can omit both bulk selectors.
-        Effect.exit(provideSdk(restoreTrash({}), handler)),
-        Effect.exit(provideSdk(restoreTrash({ cursor: "", useCursor: true }), handler)),
-        Effect.exit(provideSdk(restoreTrash({ file_ids: [] }), handler)),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error Cursor mode cannot also carry explicit file IDs.
-            restoreTrash({ cursor: "cursor", file_ids: [1], useCursor: true }),
-            handler,
-          ),
-        ),
-        Effect.exit(provideSdk(deleteTrash({ file_ids: [0] }), handler)),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error File-ID mode cannot also carry a cursor.
-            deleteTrash({ cursor: "cursor", file_ids: [1], useCursor: false }),
-            handler,
-          ),
-        ),
-        // @ts-expect-error Cursor selection must opt into cursor serialization.
-        Effect.exit(provideSdk(deleteTrash({ cursor: "cursor" }), handler)),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs([
+      // @ts-expect-error JavaScript callers can provide null instead of a query object.
+      listTrash(null),
+      listTrash({ per_page: 0 }),
+      // @ts-expect-error JavaScript callers can provide unknown query properties.
+      listTrash({ unexpected: true }),
+      continueTrash(""),
+      continueTrash("cursor", { per_page: 0 }),
+      // @ts-expect-error JavaScript callers can provide null instead of a query object.
+      continueTrash("cursor", null),
+      // @ts-expect-error JavaScript callers can omit both bulk selectors.
+      restoreTrash({}),
+      restoreTrash({ cursor: "", useCursor: true }),
+      restoreTrash({ file_ids: [] }),
+      // @ts-expect-error Cursor mode cannot also carry explicit file IDs.
+      restoreTrash({ cursor: "cursor", file_ids: [1], useCursor: true }),
+      deleteTrash({ file_ids: [0] }),
+      // @ts-expect-error File-ID mode cannot also carry a cursor.
+      deleteTrash({ cursor: "cursor", file_ids: [1], useCursor: false }),
+      // @ts-expect-error Cursor selection must opt into cursor serialization.
+      deleteTrash({ cursor: "cursor" }),
+    ]),
   );
 
   it.effect("names a trash continue failure after the continue operation", () =>

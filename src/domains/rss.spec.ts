@@ -1,9 +1,8 @@
 import { Effect } from "effect";
-import { PutioValidationError } from "../core/errors.js";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
-  expectFailure,
+  expectInvalidInputs,
   getFormBody,
   jsonResponse,
   provideSdk,
@@ -174,54 +173,35 @@ describe("rss domain", () => {
 
   it.effect("rejects invalid rss inputs before transport", () =>
     Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
       const validParams = {
         rss_source_url: "https://example.com/feed.xml",
         title: "SDK Feed",
       };
 
-      const failures = yield* Effect.all([
-        Effect.exit(provideSdk(getRssFeed(0), handler)),
+      yield* expectInvalidInputs([
+        getRssFeed(0),
         // @ts-expect-error JavaScript callers can provide null instead of feed parameters.
-        Effect.exit(provideSdk(createRssFeed(null), handler)),
-        Effect.exit(provideSdk(createRssFeed({ ...validParams, rss_source_url: "" }), handler)),
-        Effect.exit(provideSdk(createRssFeed({ ...validParams, title: "" }), handler)),
-        Effect.exit(provideSdk(createRssFeed({ ...validParams, parent_dir_id: -1 }), handler)),
-        Effect.exit(
-          provideSdk(
-            createRssFeed({
-              ...validParams,
-              // @ts-expect-error JavaScript callers can provide non-boolean flags.
-              delete_old_files: "yes",
-            }),
-            handler,
-          ),
-        ),
-        Effect.exit(provideSdk(updateRssFeed(0, validParams), handler)),
+        createRssFeed(null),
+        createRssFeed({ ...validParams, rss_source_url: "" }),
+        createRssFeed({ ...validParams, title: "" }),
+        createRssFeed({ ...validParams, parent_dir_id: -1 }),
+        createRssFeed({
+          ...validParams,
+          // @ts-expect-error JavaScript callers can provide non-boolean flags.
+          delete_old_files: "yes",
+        }),
+        updateRssFeed(0, validParams),
         // @ts-expect-error JavaScript callers can provide null instead of feed parameters.
-        Effect.exit(provideSdk(updateRssFeed(1, null), handler)),
-        Effect.exit(provideSdk(pauseRssFeed(0), handler)),
-        Effect.exit(provideSdk(resumeRssFeed(0), handler)),
-        Effect.exit(provideSdk(deleteRssFeed(0), handler)),
-        Effect.exit(provideSdk(listRssFeedItems(0), handler)),
-        Effect.exit(provideSdk(clearRssFeedLogs(0), handler)),
-        Effect.exit(provideSdk(retryRssFeedItem(0, 1), handler)),
-        Effect.exit(provideSdk(retryRssFeedItem(1, 0), handler)),
-        Effect.exit(provideSdk(retryAllRssFeedItems(0), handler)),
+        updateRssFeed(1, null),
+        pauseRssFeed(0),
+        resumeRssFeed(0),
+        deleteRssFeed(0),
+        listRssFeedItems(0),
+        clearRssFeedLogs(0),
+        retryRssFeedItem(0, 1),
+        retryRssFeedItem(1, 0),
+        retryAllRssFeedItems(0),
       ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
     }),
   );
 });

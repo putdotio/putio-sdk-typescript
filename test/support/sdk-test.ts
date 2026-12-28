@@ -1,5 +1,8 @@
 import { Cause, Effect, Exit, Layer, Predicate, Schema } from "effect";
+import { expect } from "@effect/vitest";
 
+import { PutioValidationError } from "../../src/core/errors.js";
+import type { AnyPutioOperationError, PutioSdkError } from "../../src/core/errors.js";
 import { makePutioFetchLayer, putioSdkLayer } from "../../src/core/http.js";
 import type {
   PutioHttpRequest,
@@ -91,6 +94,31 @@ export const provideSdk = <A, E>(
       Effect.flatMap((exit) => (handlerErrors.length > 0 ? Effect.die(handlerErrors[0]) : exit)),
     );
   });
+
+type InvalidCall = Effect.Effect<unknown, PutioSdkError | AnyPutioOperationError, PutioSdkContext>;
+
+export const expectInvalidInputs = (
+  calls: readonly [InvalidCall, ...Array<InvalidCall>],
+  config: PutioSdkOptions = {},
+) =>
+  Effect.forEach(calls, (call, index) =>
+    Effect.gen(function* () {
+      const exit = yield* Effect.exit(
+        provideSdk(
+          call,
+          () => {
+            throw new Error(`Invalid input ${index + 1} reached transport`);
+          },
+          config,
+        ),
+      );
+
+      const error = expectFailure(exit);
+      expect(error, `Invalid input ${index + 1}`).toBeInstanceOf(PutioValidationError);
+
+      return error;
+    }),
+  );
 
 export const provideConfig = <A, E>(
   effect: Effect.Effect<A, E, PutioSdkConfig>,

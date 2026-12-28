@@ -1,8 +1,9 @@
 import { Effect } from "effect";
-import { PutioOperationError, PutioValidationError } from "../core/errors.js";
+import { PutioOperationError } from "../core/errors.js";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  expectInvalidInputs,
   expectFailure,
   getAuthorizationHeader,
   getFormBody,
@@ -430,64 +431,31 @@ describe("payment domain", () => {
   );
 
   it.effect("rejects invalid payment inputs before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        // @ts-expect-error JavaScript callers can provide null instead of a query object.
-        Effect.exit(provideSdk(listPaymentHistory(null), handler)),
-        Effect.exit(provideSdk(previewPaymentChangePlan({ plan_path: "" }), handler)),
-        Effect.exit(
-          provideSdk(
-            previewPaymentChangePlan({
-              // @ts-expect-error JavaScript callers can provide unsupported payment types.
-              payment_type: "cash",
-              plan_path: "pro/monthly",
-            }),
-            handler,
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            submitPaymentChangePlan({
-              plan_path: "pro/monthly",
-              // @ts-expect-error JavaScript callers can provide unknown request properties.
-              unexpected: true,
-            }),
-            handler,
-          ),
-        ),
-        Effect.exit(provideSdk(confirmFastspringOrder(""), handler)),
-        Effect.exit(provideSdk(getPaymentVoucherInfo(""), handler)),
-        Effect.exit(provideSdk(redeemPaymentVoucher(""), handler)),
-        Effect.exit(provideSdk(reportPayments([]), handler)),
-        Effect.exit(provideSdk(reportPayments([0]), handler)),
-        Effect.exit(
-          provideSdk(createPaddleWaitingPayment({ checkout_id: "", product_id: 1 }), handler),
-        ),
-        Effect.exit(
-          provideSdk(
-            createPaddleWaitingPayment({ checkout_id: "checkout", product_id: 0 }),
-            handler,
-          ),
-        ),
-        Effect.exit(provideSdk(getPaddleBillingInvoiceUrl(0), handler)),
-        Effect.exit(provideSdk(createPaddleBillingUpdatePaymentMethodTransaction(1.5), handler)),
-        Effect.exit(provideSdk(createOpenNodeCharge(""), handler)),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs([
+      // @ts-expect-error JavaScript callers can provide null instead of a query object.
+      listPaymentHistory(null),
+      previewPaymentChangePlan({ plan_path: "" }),
+      previewPaymentChangePlan({
+        // @ts-expect-error JavaScript callers can provide unsupported payment types.
+        payment_type: "cash",
+        plan_path: "pro/monthly",
+      }),
+      submitPaymentChangePlan({
+        plan_path: "pro/monthly",
+        // @ts-expect-error JavaScript callers can provide unknown request properties.
+        unexpected: true,
+      }),
+      confirmFastspringOrder(""),
+      getPaymentVoucherInfo(""),
+      redeemPaymentVoucher(""),
+      reportPayments([]),
+      reportPayments([0]),
+      createPaddleWaitingPayment({ checkout_id: "", product_id: 1 }),
+      createPaddleWaitingPayment({ checkout_id: "checkout", product_id: 0 }),
+      getPaddleBillingInvoiceUrl(0),
+      createPaddleBillingUpdatePaymentMethodTransaction(1.5),
+      createOpenNodeCharge(""),
+    ]),
   );
 
   it.effect("maps payment operation failures", () =>

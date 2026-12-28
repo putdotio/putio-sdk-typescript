@@ -1,13 +1,9 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 
+import { PutioAuthError, PutioOperationError, PutioContractError } from "../core/errors.js";
 import {
-  PutioAuthError,
-  PutioOperationError,
-  PutioValidationError,
-  PutioContractError,
-} from "../core/errors.js";
-import {
+  expectInvalidInputs,
   expectFailure,
   getFormBody,
   jsonResponse,
@@ -133,44 +129,14 @@ describe("app-specific password boundaries", () => {
   );
 
   it.effect("rejects invalid create and delete inputs before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const missingNote = expectFailure(
-        yield* Effect.exit(
-          provideSdk(createAppSpecificPassword({ note: "   " }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-      );
-
-      const longNote = expectFailure(
-        yield* Effect.exit(
-          provideSdk(createAppSpecificPassword({ note: "x".repeat(256) }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-      );
-
-      const invalidId = expectFailure(
-        yield* Effect.exit(
-          provideSdk(deleteAppSpecificPassword(0), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-      );
-
-      expect(missingNote).toBeInstanceOf(PutioValidationError);
-      expect(longNote).toBeInstanceOf(PutioValidationError);
-      expect(invalidId).toBeInstanceOf(PutioValidationError);
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs(
+      [
+        createAppSpecificPassword({ note: "   " }),
+        createAppSpecificPassword({ note: "x".repeat(256) }),
+        deleteAppSpecificPassword(0),
+      ],
+      { accessToken: "token-123" },
+    ),
   );
 
   it.effect("types create failures and preserves structured limits", () =>

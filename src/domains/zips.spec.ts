@@ -1,9 +1,8 @@
 import { Effect } from "effect";
-import { PutioValidationError } from "../core/errors.js";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
-  expectFailure,
+  expectInvalidInputs,
   getFormBody,
   jsonResponse,
   provideSdk,
@@ -82,37 +81,21 @@ describe("zips domain", () => {
   );
 
   it.effect("rejects invalid zip inputs before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        // @ts-expect-error JavaScript callers can provide null instead of a request object.
-        Effect.exit(provideSdk(createZip(null), handler)),
-        // @ts-expect-error A zip needs a cursor or file IDs.
-        Effect.exit(provideSdk(createZip({}), handler)),
-        // @ts-expect-error Excluded IDs alone select nothing.
-        Effect.exit(provideSdk(createZip({ exclude_ids: [7] }), handler)),
-        Effect.exit(provideSdk(createZip({ cursor: "" }), handler)),
-        Effect.exit(provideSdk(createZip({ file_ids: [] }), handler)),
-        Effect.exit(provideSdk(createZip({ file_ids: [0] }), handler)),
-        Effect.exit(provideSdk(createZip({ cursor: "cursor", exclude_ids: [0] }), handler)),
-        // @ts-expect-error JavaScript callers can provide unknown request properties.
-        Effect.exit(provideSdk(createZip({ file_ids: [1], unexpected: true }), handler)),
-        Effect.exit(provideSdk(getZip(0), handler)),
-        Effect.exit(provideSdk(cancelZip(0), handler)),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs([
+      // @ts-expect-error JavaScript callers can provide null instead of a request object.
+      createZip(null),
+      // @ts-expect-error A zip needs a cursor or file IDs.
+      createZip({}),
+      // @ts-expect-error Excluded IDs alone select nothing.
+      createZip({ exclude_ids: [7] }),
+      createZip({ cursor: "" }),
+      createZip({ file_ids: [] }),
+      createZip({ file_ids: [0] }),
+      createZip({ cursor: "cursor", exclude_ids: [0] }),
+      // @ts-expect-error JavaScript callers can provide unknown request properties.
+      createZip({ file_ids: [1], unexpected: true }),
+      getZip(0),
+      cancelZip(0),
+    ]),
   );
 });

@@ -1,8 +1,7 @@
 import { Effect } from "effect";
-import { PutioValidationError } from "../core/errors.js";
 import { describe, expect, it } from "@effect/vitest";
 
-import { expectFailure, jsonResponse, provideSdk } from "../../test/support/sdk-test.js";
+import { expectInvalidInputs, jsonResponse, provideSdk } from "../../test/support/sdk-test.js";
 import { getPodcastLinks } from "./podcast.js";
 
 describe("podcast domain", () => {
@@ -55,37 +54,11 @@ describe("podcast domain", () => {
   );
 
   it.effect("rejects invalid podcast link inputs before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ links: {}, status: "OK", token: "podcast-token" });
-      };
-
-      const invalidParentId = expectFailure(
-        yield* Effect.exit(provideSdk(getPodcastLinks({ parentId: -1 }), handler)),
-      );
-
-      const emptyTypes = expectFailure(
-        yield* Effect.exit(provideSdk(getPodcastLinks({ parentId: 0, types: [] }), handler)),
-      );
-
-      const invalidType = expectFailure(
-        yield* Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can still supply unknown feed types.
-            getPodcastLinks({ parentId: 0, types: ["documents"] }),
-            handler,
-          ),
-        ),
-      );
-
-      expect(invalidParentId).toBeInstanceOf(PutioValidationError);
-      expect(emptyTypes).toBeInstanceOf(PutioValidationError);
-      expect(invalidType).toBeInstanceOf(PutioValidationError);
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs([
+      getPodcastLinks({ parentId: -1 }),
+      getPodcastLinks({ parentId: 0, types: [] }),
+      // @ts-expect-error JavaScript callers can still supply unknown feed types.
+      getPodcastLinks({ parentId: 0, types: ["documents"] }),
+    ]),
   );
 });

@@ -1,8 +1,7 @@
-import { PutioValidationError } from "../core/errors.js";
 import { Effect } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 
-import { expectFailure, jsonResponse, provideSdk } from "../../test/support/sdk-test.js";
+import { expectInvalidInputs, jsonResponse, provideSdk } from "../../test/support/sdk-test.js";
 import {
   createFamilyInvite,
   joinFamily,
@@ -85,30 +84,13 @@ describe("family domain", () => {
 
   it.effect("rejects invalid family requests before transport", () =>
     Effect.gen(function* () {
-      let requestCount = 0;
+      yield* expectInvalidInputs([removeFamilyMember("")]);
 
-      const invalidHandler = () => {
-        requestCount += 1;
+      yield* expectInvalidInputs([removeFamilyMember(".."), removeFamilyMember(".")], {
+        accessToken: "token-123",
+      });
 
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        Effect.exit(provideSdk(removeFamilyMember(""), invalidHandler)),
-        Effect.exit(
-          provideSdk(removeFamilyMember(".."), invalidHandler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(
-          provideSdk(removeFamilyMember("."), invalidHandler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(provideSdk(joinFamily(""), invalidHandler)),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
+      yield* expectInvalidInputs([joinFamily("")]);
     }),
   );
 });

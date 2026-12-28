@@ -10,6 +10,7 @@ import type { PutioSdkContext } from "../core/http.js";
 import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
 import {
+  expectInvalidInputs,
   emptyResponse,
   expectFailure,
   getFormBody,
@@ -249,45 +250,16 @@ describe("files domain", () => {
   );
 
   it.effect("rejects invalid file utility inputs before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        Effect.exit(
-          provideSdk(getFileChild({ name: "", parentId: 0 }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(copyFile({ fileId: 0, parentId: 0 }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(touchFiles({ fileIds: [] }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(touchFiles({ fileIds: [9], updatedAt: new Date(Number.NaN) }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(provideSdk(canWriteFile(0), handler, { accessToken: "token-123" })),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs(
+      [
+        getFileChild({ name: "", parentId: 0 }),
+        copyFile({ fileId: 0, parentId: 0 }),
+        touchFiles({ fileIds: [] }),
+        touchFiles({ fileIds: [9], updatedAt: new Date(Number.NaN) }),
+        canWriteFile(0),
+      ],
+      { accessToken: "token-123" },
+    ),
   );
 
   it.effect("sets and resets folder sort settings", () =>
@@ -483,38 +455,14 @@ describe("files domain", () => {
   );
 
   it.effect("rejects invalid folder sort settings before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const invalidFileId = expectFailure(
-        yield* Effect.exit(
-          provideSdk(setFileSort({ fileId: -1, sortBy: "NAME_ASC" }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-      );
-
-      const invalidSort = expectFailure(
-        yield* Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can still supply unknown sort values.
-            setFileSort({ fileId: 1, sortBy: "INVALID" }),
-            handler,
-            { accessToken: "token-123" },
-          ),
-        ),
-      );
-
-      expect(invalidFileId).toBeInstanceOf(PutioValidationError);
-      expect(invalidSort).toBeInstanceOf(PutioValidationError);
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs(
+      [
+        setFileSort({ fileId: -1, sortBy: "NAME_ASC" }),
+        // @ts-expect-error JavaScript callers can still supply unknown sort values.
+        setFileSort({ fileId: 1, sortBy: "INVALID" }),
+      ],
+      { accessToken: "token-123" },
+    ),
   );
 
   it.effect("builds direct access URLs and config-backed helpers", () =>
@@ -1203,95 +1151,44 @@ describe("files domain", () => {
 
   it.effect("rejects invalid file mutation inputs before transport", () =>
     Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        Effect.exit(provideSdk(createFolder({}), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(createFolder({ name: "", parent_id: -1 }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(renameFile({ file_id: 0, name: "" }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(provideSdk(deleteFiles([]), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(deleteFiles([0]), handler, { accessToken: "token-123" })),
-        Effect.exit(
+      yield* expectInvalidInputs(
+        [
+          createFolder({}),
+          createFolder({ name: "", parent_id: -1 }),
+          renameFile({ file_id: 0, name: "" }),
+          deleteFiles([]),
+          deleteFiles([0]),
           // @ts-expect-error JavaScript callers can omit the required selection.
-          provideSdk(deleteFileSelection({}), handler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(provideSdk(moveFiles([], -1), handler, { accessToken: "token-123" })),
-        Effect.exit(
+          deleteFileSelection({}),
+          moveFiles([], -1),
           // @ts-expect-error JavaScript callers can omit the required selection.
-          provideSdk(moveFileSelection({}, 0), handler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(
-          provideSdk(setStartFrom({ file_id: 0, time: -1 }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(provideSdk(resetStartFrom(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(convertFileToMp4(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(deleteFileMp4(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(putMp4ToMyFiles(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(convertFilesToMp4([]), handler, { accessToken: "token-123" })),
-        Effect.exit(
+          moveFileSelection({}, 0),
+          setStartFrom({ file_id: 0, time: -1 }),
+          resetStartFrom(0),
+          convertFileToMp4(0),
+          deleteFileMp4(0),
+          putMp4ToMyFiles(0),
+          convertFilesToMp4([]),
           // @ts-expect-error JavaScript callers can omit the required selection.
-          provideSdk(convertFileSelectionToMp4({}), handler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can omit the required selection.
-            setFilesWatchStatus({ watched: true }),
-            handler,
-            { accessToken: "token-123" },
-          ),
-        ),
-        Effect.exit(
-          provideSdk(extractFiles({ ids: [9], password: "" }), handler, {
-            accessToken: "token-123",
+          convertFileSelectionToMp4({}),
+          // @ts-expect-error JavaScript callers can omit the required selection.
+          setFilesWatchStatus({ watched: true }),
+          extractFiles({ ids: [9], password: "" }),
+          deleteFileExtraction(0),
+          uploadFile({
+            file: new Blob(["hello"]),
+            fileName: "",
+            parentId: -1,
           }),
-        ),
-        Effect.exit(provideSdk(deleteFileExtraction(0), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(
-            uploadFile({
-              file: new Blob(["hello"]),
-              fileName: "",
-              parentId: -1,
-            }),
-            handler,
-            { accessToken: "token-123" },
+          uploadFile(
+            { file: new Blob(["hello"]) },
+            {
+              oauthToken: "",
+            },
           ),
-        ),
-        Effect.exit(
-          provideSdk(
-            uploadFile(
-              { file: new Blob(["hello"]) },
-              {
-                oauthToken: "",
-              },
-            ),
-            handler,
-            { accessToken: "token-123" },
-          ),
-        ),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
+        ],
+        { accessToken: "token-123" },
+      );
 
       const descriptorFailure = expectFailure(
         yield* Effect.exit(
@@ -1310,80 +1207,31 @@ describe("files domain", () => {
   );
 
   it.effect("rejects invalid file read inputs before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        Effect.exit(provideSdk(queryFiles(-1), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can supply excess query properties.
-            queryFiles(0, { unexpected: true }),
-            handler,
-            { accessToken: "token-123" },
-          ),
-        ),
-        Effect.exit(provideSdk(continueFiles(""), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(continueFiles("cursor", { per_page: 0 }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can supply non-numeric file IDs.
-            getFile({ id: "1/../../account/info" }),
-            handler,
-            { accessToken: "token-123" },
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can supply null query values.
-            getFile({ id: 9, query: null }),
-            handler,
-            { accessToken: "token-123" },
-          ),
-        ),
-        Effect.exit(provideSdk(continueSearch(""), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(continueSearch("cursor", { per_page: 0 }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(provideSdk(getStartFrom(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(getDownloadUrl(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(listFileSubtitles(0), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(listFileSubtitles(9, { languages: [] }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(provideSdk(getMp4Status(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(findNextFile(0, "VIDEO"), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can supply unknown file types.
-            findNextFile(9, "MOVIE"),
-            handler,
-            { accessToken: "token-123" },
-          ),
-        ),
-        Effect.exit(provideSdk(findNextVideo(0), handler, { accessToken: "token-123" })),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs(
+      [
+        queryFiles(-1),
+        // @ts-expect-error JavaScript callers can supply excess query properties.
+        queryFiles(0, { unexpected: true }),
+        continueFiles(""),
+        continueFiles("cursor", { per_page: 0 }),
+        // @ts-expect-error JavaScript callers can supply non-numeric file IDs.
+        getFile({ id: "1/../../account/info" }),
+        // @ts-expect-error JavaScript callers can supply null query values.
+        getFile({ id: 9, query: null }),
+        continueSearch(""),
+        continueSearch("cursor", { per_page: 0 }),
+        getStartFrom(0),
+        getDownloadUrl(0),
+        listFileSubtitles(0),
+        listFileSubtitles(9, { languages: [] }),
+        getMp4Status(0),
+        findNextFile(0, "VIDEO"),
+        // @ts-expect-error JavaScript callers can supply unknown file types.
+        findNextFile(9, "MOVIE"),
+        findNextVideo(0),
+      ],
+      { accessToken: "token-123" },
+    ),
   );
 
   it.effect.each([

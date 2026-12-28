@@ -31,6 +31,7 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  expectInvalidInputs,
   expectFailure,
   getAuthorizationHeader,
   getFormBody,
@@ -458,78 +459,52 @@ describe("auth domain", () => {
 
   it.effect("rejects invalid auth inputs before transport without exposing credentials", () =>
     Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
       const sensitiveSecret = "sensitive-client-secret";
       const sensitivePassword = "sensitive-password";
 
-      const failures = yield* Effect.all([
-        Effect.exit(
-          provideSdk(
-            login({
-              clientId: 42,
-              clientSecret: sensitiveSecret,
-              password: sensitivePassword,
-              username: "",
-            }),
-            handler,
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            register({
-              client_id: 42,
-              mail: "sdk@put.io",
-              password: sensitivePassword,
-              username: "",
-            }),
-            handler,
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            register({
-              client_id: 42,
-              mail: "sdk@put.io",
-              password: sensitivePassword,
-              // @ts-expect-error JavaScript callers can provide unknown request properties.
-              unexpected: true,
-              username: "sdk",
-            }),
-            handler,
-          ),
-        ),
-        Effect.exit(provideSdk(exists("username", ""), handler)),
+      const errors = yield* expectInvalidInputs([
+        login({
+          clientId: 42,
+          clientSecret: sensitiveSecret,
+          password: sensitivePassword,
+          username: "",
+        }),
+        register({
+          client_id: 42,
+          mail: "sdk@put.io",
+          password: sensitivePassword,
+          username: "",
+        }),
+        register({
+          client_id: 42,
+          mail: "sdk@put.io",
+          password: sensitivePassword,
+          // @ts-expect-error JavaScript callers can provide unknown request properties.
+          unexpected: true,
+          username: "sdk",
+        }),
+        exists("username", ""),
         // @ts-expect-error JavaScript callers can provide unsupported lookup keys.
-        Effect.exit(provideSdk(exists("phone", "sdk"), handler)),
-        Effect.exit(provideSdk(getVoucher(""), handler)),
-        Effect.exit(provideSdk(getGiftCard(""), handler)),
-        Effect.exit(provideSdk(getFamilyInvite(""), handler)),
-        Effect.exit(provideSdk(getFriendInvite(""), handler)),
-        Effect.exit(provideSdk(forgotPassword(""), handler)),
-        Effect.exit(provideSdk(resetPassword("", sensitivePassword), handler)),
-        Effect.exit(provideSdk(getCode({ appId: 0 }), handler)),
-        Effect.exit(provideSdk(checkCodeMatch(""), handler)),
-        Effect.exit(provideSdk(linkDevice(""), handler)),
-        Effect.exit(provideSdk(revokeApp(0), handler)),
-        Effect.exit(provideSdk(revokeClient(1.5), handler)),
-        Effect.exit(provideSdk(validateToken(""), handler)),
-        Effect.exit(provideSdk(verifyTOTP("", "123456"), handler)),
-        Effect.exit(provideSdk(verifyTOTP("temporary-token", ""), handler)),
+        exists("phone", "sdk"),
+        getVoucher(""),
+        getGiftCard(""),
+        getFamilyInvite(""),
+        getFriendInvite(""),
+        forgotPassword(""),
+        resetPassword("", sensitivePassword),
+        getCode({ appId: 0 }),
+        checkCodeMatch(""),
+        linkDevice(""),
+        revokeApp(0),
+        revokeClient(1.5),
+        validateToken(""),
+        verifyTOTP("", "123456"),
+        verifyTOTP("temporary-token", ""),
       ]);
 
-      const errors = failures.map(expectFailure<Error>);
       const renderedErrors = errors.map(renderErrorForSecretCheck).join("\n");
-      expect(errors.every((error) => error instanceof PutioValidationError)).toBe(true);
       expect(renderedErrors).not.toContain(sensitiveSecret);
       expect(renderedErrors).not.toContain(sensitivePassword);
-      expect(requestCount).toBe(0);
     }),
   );
 

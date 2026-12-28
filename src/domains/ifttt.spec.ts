@@ -1,8 +1,9 @@
-import { PutioOperationError, PutioValidationError } from "../core/errors.js";
+import { PutioOperationError } from "../core/errors.js";
 import { Effect } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  expectInvalidInputs,
   expectFailure,
   getFormBody,
   jsonResponse,
@@ -62,66 +63,30 @@ describe("ifttt domain", () => {
   );
 
   it.effect("rejects invalid ifttt inputs before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        // @ts-expect-error JavaScript callers can provide null instead of a request object.
-        Effect.exit(provideSdk(sendIftttEvent(null), handler)),
-        Effect.exit(provideSdk(sendIftttEvent({ eventType: "", ingredients: {} }), handler)),
-        Effect.exit(
-          provideSdk(
-            sendIftttEvent({
-              eventType: "playback_started",
-              ingredients: { file_id: 7, file_name: "SDK File" },
-            }),
-            handler,
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            sendIftttEvent({
-              eventType: "playback_stopped",
-              ingredients: { file_id: 0, file_name: "SDK File", file_type: "VIDEO" },
-            }),
-            handler,
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            sendIftttEvent({
-              eventType: "custom_event",
-              // @ts-expect-error JavaScript callers can provide non-JSON ingredient values.
-              ingredients: { created_at: new Date() },
-            }),
-            handler,
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            sendIftttEvent({
-              eventType: "custom_event",
-              ingredients: {},
-              // @ts-expect-error JavaScript callers can provide unknown request properties.
-              unexpected: true,
-            }),
-            handler,
-          ),
-        ),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs([
+      // @ts-expect-error JavaScript callers can provide null instead of a request object.
+      sendIftttEvent(null),
+      sendIftttEvent({ eventType: "", ingredients: {} }),
+      sendIftttEvent({
+        eventType: "playback_started",
+        ingredients: { file_id: 7, file_name: "SDK File" },
+      }),
+      sendIftttEvent({
+        eventType: "playback_stopped",
+        ingredients: { file_id: 0, file_name: "SDK File", file_type: "VIDEO" },
+      }),
+      sendIftttEvent({
+        eventType: "custom_event",
+        // @ts-expect-error JavaScript callers can provide non-JSON ingredient values.
+        ingredients: { created_at: new Date() },
+      }),
+      sendIftttEvent({
+        eventType: "custom_event",
+        ingredients: {},
+        // @ts-expect-error JavaScript callers can provide unknown request properties.
+        unexpected: true,
+      }),
+    ]),
   );
 
   it.effect("maps an ifttt event failure to an operation failure", () =>

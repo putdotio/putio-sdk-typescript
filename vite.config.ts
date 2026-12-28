@@ -22,7 +22,6 @@ export default defineConfig({
           "src/index.spec.ts",
           "src/public-contract-fixtures.spec.ts",
           "src/utilities.spec.ts",
-          "src/utilities/index.spec.ts",
         ],
         rules: {
           "import/no-namespace": "off",

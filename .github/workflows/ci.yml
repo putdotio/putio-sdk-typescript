@@ -100,6 +100,14 @@ jobs:
       - name: Install dependencies
         run: vp install
 
+      - name: Prefer the Ubuntu archive for WebKit dependencies
+        if: matrix.browser == 'webkit'
+        run: |
+          mirrors=/etc/apt/apt-mirrors.txt
+          if grep -q '^https://archive\.ubuntu\.com/ubuntu/' "$mirrors"; then
+            sudo sed -i '/^http:\/\/azure\.archive\.ubuntu\.com\//s/priority:1$/priority:4/' "$mirrors"
+          fi
+
       - name: Install browser runtime
         if: startsWith(matrix.target, 'browser-')
         timeout-minutes: 10

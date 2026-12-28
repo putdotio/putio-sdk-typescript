@@ -27,7 +27,7 @@ describe("download links domain", () => {
     expectTypeOf(createDownloadLinks).parameters.toEqualTypeOf<[input: Input]>();
   });
 
-  it.effect("covers download link endpoints", () =>
+  it.effect("creates download links for a cursor and file IDs", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
@@ -45,7 +45,11 @@ describe("download links domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual({ id: 17 });
+    }),
+  );
 
+  it.effect("reads the completed download link status", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getDownloadLinks(17),

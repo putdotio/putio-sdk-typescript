@@ -17,7 +17,7 @@ import {
 } from "./friends.js";
 
 describe("friends domain", () => {
-  it.effect("covers friends endpoints", () =>
+  it.effect("lists friends", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
@@ -50,7 +50,11 @@ describe("friends domain", () => {
         ],
         total: 1,
       });
+    }),
+  );
 
+  it.effect("searches friends", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           searchFriends("sdk user"),
@@ -72,7 +76,11 @@ describe("friends domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("lists waiting friend requests", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listWaitingRequests(),
@@ -84,13 +92,21 @@ describe("friends domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("counts waiting friend requests", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(countWaitingRequests(), () => jsonResponse({ count: 2, status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toBe(2);
+    }),
+  );
 
+  it.effect("lists sent friend requests", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listSentRequests(),
@@ -102,31 +118,51 @@ describe("friends domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("sends a friend request", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(sendFriendRequest("sdk user"), () => jsonResponse({ status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("removes a friend", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(removeFriend("sdk user"), () => jsonResponse({ status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("approves a friend request", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(approveFriendRequest("sdk user"), () => jsonResponse({ status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("denies a friend request", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(denyFriendRequest("sdk user"), () => jsonResponse({ status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("gets a friend's shared folder", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getFriendSharedFolder("sdk user"),

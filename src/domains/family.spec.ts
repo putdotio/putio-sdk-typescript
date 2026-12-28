@@ -11,7 +11,7 @@ import {
 } from "./family.js";
 
 describe("family domain", () => {
-  it.effect("covers family endpoints", () =>
+  it.effect("lists family invites and remaining capacity", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
@@ -30,7 +30,11 @@ describe("family domain", () => {
         limit: 3,
         remaining_limit: 2,
       });
+    }),
+  );
 
+  it.effect("lists family members", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listFamilyMembers(),
@@ -51,7 +55,11 @@ describe("family domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("returns the new family invite code", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           createFamilyInvite(),
@@ -59,27 +67,31 @@ describe("family domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual({ code: "family-2" });
-
-      yield* provideSdk(
-        removeFamilyMember("sdk user"),
-        (request) => {
-          expect(request.url).toBe("https://api.put.io/v2/family/sub_account/sdk%20user");
-
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
-
-      yield* provideSdk(
-        joinFamily("family/code"),
-        (request) => {
-          expect(request.url).toBe("https://api.put.io/v2/family/join/family%2Fcode");
-
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
     }),
+  );
+
+  it.effect("encodes the member name when removing a family member", () =>
+    provideSdk(
+      removeFamilyMember("sdk user"),
+      (request) => {
+        expect(request.url).toBe("https://api.put.io/v2/family/sub_account/sdk%20user");
+
+        return jsonResponse({ status: "OK" });
+      },
+      { accessToken: "token-123" },
+    ),
+  );
+
+  it.effect("encodes the invite code when joining a family", () =>
+    provideSdk(
+      joinFamily("family/code"),
+      (request) => {
+        expect(request.url).toBe("https://api.put.io/v2/family/join/family%2Fcode");
+
+        return jsonResponse({ status: "OK" });
+      },
+      { accessToken: "token-123" },
+    ),
   );
 
   it.effect("rejects invalid family requests before transport", () =>

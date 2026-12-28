@@ -64,6 +64,20 @@ const sentValue = (productAnalyticsEnabled?: boolean) =>
   });
 
 describe("auth domain", () => {
+  const authApp = {
+    app: {
+      callback: "https://example.com/callback",
+      description: "sdk app",
+      has_icon: false,
+      hidden: true,
+      id: 7,
+      name: "SDK App",
+      secret: "secret",
+      website: "https://example.com",
+    },
+    status: "OK",
+  };
+
   it("builds the hosted login URL", () => {
     expect(
       buildAuthLoginUrl({
@@ -154,22 +168,8 @@ describe("auth domain", () => {
     }),
   );
 
-  it.effect("covers the main auth flows", () =>
+  it.effect("sends Basic authorization when logging in", () =>
     Effect.gen(function* () {
-      const authApp = {
-        app: {
-          callback: "https://example.com/callback",
-          description: "sdk app",
-          has_icon: false,
-          hidden: true,
-          id: 7,
-          name: "SDK App",
-          secret: "secret",
-          website: "https://example.com",
-        },
-        status: "OK",
-      };
-
       const loginResult = yield* provideSdk(
         login({
           callbackUrl: "https://example.com/callback",
@@ -197,13 +197,21 @@ describe("auth domain", () => {
         access_token: "token-123",
         user_id: 1,
       });
+    }),
+  );
 
+  it.effect("logs out with the configured token", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(logout(), () => jsonResponse({ status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("registers a new account", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           register({
@@ -221,7 +229,11 @@ describe("auth domain", () => {
           },
         ),
       ).toEqual({ access_token: "registered" });
+    }),
+  );
 
+  it.effect("checks whether a username exists", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(exists("username", "sdk"), (request) => {
           expect(request.url).toBe("https://api.put.io/v2/registration/exists/username?value=sdk");
@@ -229,25 +241,41 @@ describe("auth domain", () => {
           return jsonResponse({ exists: true, status: "OK" });
         }),
       ).toBe(true);
+    }),
+  );
 
+  it.effect("reads a voucher", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(getVoucher("voucher"), () =>
           jsonResponse({ status: "OK", voucher: { days: 7, owner: "sdk" } }),
         ),
       ).toEqual({ days: 7, owner: "sdk" });
+    }),
+  );
 
+  it.effect("reads a gift card", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(getGiftCard("gift"), () =>
           jsonResponse({ gift_card: { days: 30, plan: true }, status: "OK" }),
         ),
       ).toEqual({ days: 30, plan: true });
+    }),
+  );
 
+  it.effect("reads a family invite", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(getFamilyInvite("family"), () =>
           jsonResponse({ invite: { owner: "owner", plan: "family" }, status: "OK" }),
         ),
       ).toEqual({ owner: "owner", plan: "family" });
+    }),
+  );
 
+  it.effect("reads a friend invite", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(getFriendInvite("friend"), () =>
           jsonResponse({
@@ -262,7 +290,11 @@ describe("auth domain", () => {
         inviter: "owner",
         plan: { code: "pro", name: "Pro", period: 30 },
       });
+    }),
+  );
 
+  it.effect("requests a password reset email", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(forgotPassword("sdk@put.io"), (request) => {
           expect(getFormBody(request).get("mail")).toBe("sdk@put.io");
@@ -270,7 +302,11 @@ describe("auth domain", () => {
           return jsonResponse({ status: "OK" });
         }),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("resets a password with a key", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(resetPassword("key-1", "secret"), (request) => {
           const body = getFormBody(request);
@@ -280,7 +316,11 @@ describe("auth domain", () => {
           return jsonResponse({ access_token: "reset-token", status: "OK" });
         }),
       ).toEqual({ access_token: "reset-token" });
+    }),
+  );
 
+  it.effect("requests a device OOB code", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(getCode({ appId: 9, clientName: "TV" }), (request) => {
           expect(request.url).toBe("https://api.put.io/v2/oauth2/oob/code?app_id=9&client_name=TV");
@@ -295,13 +335,21 @@ describe("auth domain", () => {
         code: "PUTIO1",
         qr_code_url: "https://api.put.io/qrcode/PUTIO1",
       });
+    }),
+  );
 
+  it.effect("checks an OOB code match", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(checkCodeMatch("PUTIO1"), () =>
           jsonResponse({ oauth_token: "oauth-token", status: "OK" }),
         ),
       ).toBe("oauth-token");
+    }),
+  );
 
+  it.effect("links a device with an OOB code", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           linkDevice("PUTIO1"),
@@ -319,13 +367,21 @@ describe("auth domain", () => {
         name: "SDK App",
         website: "https://example.com",
       });
+    }),
+  );
 
+  it.effect("lists granted applications", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(grants(), () => jsonResponse({ apps: [authApp.app], status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("lists authorized clients", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           clients(),
@@ -350,25 +406,41 @@ describe("auth domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("revokes an app grant", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(revokeApp(7), () => jsonResponse({ status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("revokes a client", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(revokeClient(8), () => jsonResponse({ status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("revokes all clients", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(revokeAllClients(), () => jsonResponse({ status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("validates an OAuth token", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(validateToken("token-123"), (request) => {
           expect(request.url).toBe("https://api.put.io/v2/oauth2/validate?oauth_token=token-123");
@@ -381,7 +453,11 @@ describe("auth domain", () => {
           });
         }),
       ).toMatchObject({ result: true, token_scope: "default" });
+    }),
+  );
 
+  it.effect("generates TOTP credentials", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           generateTOTP(),
@@ -399,7 +475,11 @@ describe("auth domain", () => {
         secret: "secret",
         uri: "otpauth://totp/sdk",
       });
+    }),
+  );
 
+  it.effect("verifies a TOTP code", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(verifyTOTP("temp-token", "123456"), (request) => {
           expect(request.url).toBe("https://api.put.io/v2/two_factor/verify/totp");
@@ -416,7 +496,11 @@ describe("auth domain", () => {
         token: "verified-token",
         user_id: 1,
       });
+    }),
+  );
 
+  it.effect("reads TOTP recovery codes", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getRecoveryCodes(),
@@ -431,7 +515,11 @@ describe("auth domain", () => {
         codes: [{ code: "abc", used_at: null }],
         created_at: "2026-03-17",
       });
+    }),
+  );
 
+  it.effect("regenerates TOTP recovery codes", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           regenerateRecoveryCodes(),

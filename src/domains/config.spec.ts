@@ -52,7 +52,7 @@ const decodeJsonValue = Schema.decodeUnknownSync(JsonValueSchema);
 const decodeJsonObject = Schema.decodeUnknownSync(JsonObjectSchema);
 
 describe("config domain", () => {
-  it.effect("covers config reads and writes", () =>
+  it.effect("validates JSON config values and objects", () =>
     Effect.gen(function* () {
       expect(decodeJsonValue(null)).toBeNull();
       expect(decodeJsonValue(["sdk", 1, false])).toEqual(["sdk", 1, false]);
@@ -150,7 +150,11 @@ describe("config domain", () => {
           expect(failure.error.input).toBe(reportedInput);
         }
       }
+    }),
+  );
 
+  it.effect("reads full config with and without a caller schema", () =>
+    Effect.gen(function* () {
       const responseConfig = {
         nested: {
           enabled: true,
@@ -185,7 +189,11 @@ describe("config domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual({ locale: "en" });
+    }),
+  );
 
+  it.effect("writes a config snapshot", () =>
+    Effect.gen(function* () {
       const configInput: PutioJsonObject = { locale: "en" };
       let descriptorWalks = 0;
 
@@ -214,7 +222,11 @@ describe("config domain", () => {
         ),
       ).toEqual({ status: "OK" });
       expect(descriptorWalks).toBe(1);
+    }),
+  );
 
+  it.effect("reads untyped and typed config keys", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getConfigKey("theme"),
@@ -279,7 +291,11 @@ describe("config domain", () => {
           { accessToken: "token-123" },
         ),
       ).toBe(true);
+    }),
+  );
 
+  it.effect("sets a config key", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           setConfigKey("theme", "light"),
@@ -293,12 +309,35 @@ describe("config domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("deletes a config key", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(deleteConfigKey("theme"), () => jsonResponse({ status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ status: "OK" });
+    }),
+  );
+
+  it.effect("rejects invalid config inputs before transport", () =>
+    Effect.gen(function* () {
+      const cyclicValue: CyclicValue = {};
+      cyclicValue.self = cyclicValue;
+      const sparseValue: Array<PutioJsonValue> = [];
+      sparseValue.length = 1;
+      let getterCalls = 0;
+      const accessorValue: PutioJsonObject = {};
+      Object.defineProperty(accessorValue, "count", {
+        enumerable: true,
+        get: () => {
+          getterCalls += 1;
+
+          return 1;
+        },
+      });
 
       let requestCount = 0;
 

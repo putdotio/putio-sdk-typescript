@@ -58,6 +58,16 @@ const cloneInfo = (reply: object) =>
   );
 
 describe("sharing domain", () => {
+  const share = {
+    created_at: "2026-03-17",
+    expiration_date: "2026-04-17",
+    id: 1,
+    owner: { name: "put.io" },
+    push_token: "push",
+    token: "public-token",
+    user_file: { file_type: "FOLDER", id: 7, name: "Shared" },
+  };
+
   itSendsOkOnly([["DELETE", "/v2/public_share/1", deletePublicShare(1)]]);
 
   it.effect("reports shared copy progress and requires a reason for failure", () =>
@@ -79,7 +89,7 @@ describe("sharing domain", () => {
     }),
   );
 
-  it.effect("covers sharing endpoints", () =>
+  it.effect("clones shared files", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
@@ -114,7 +124,11 @@ describe("sharing domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual({ id: 10 });
+    }),
+  );
 
+  it.effect("shares files with everyone or selected friends", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           shareFiles({
@@ -171,7 +185,11 @@ describe("sharing domain", () => {
       );
 
       expect(expectFailure(emptyFriendsExit)).toBeInstanceOf(PutioValidationError);
+    }),
+  );
 
+  it.effect("lists shared files", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listSharedFiles(),
@@ -183,7 +201,11 @@ describe("sharing domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("reads who a file is shared with", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getSharedWith(7),
@@ -198,7 +220,11 @@ describe("sharing domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ share_type: "friends" });
+    }),
+  );
 
+  it.effect("unshares files from everyone or selected shares", () =>
+    Effect.gen(function* () {
       yield* provideSdk(
         unshareFile({
           fileId: 7,
@@ -223,17 +249,11 @@ describe("sharing domain", () => {
         },
         { accessToken: "token-123" },
       );
+    }),
+  );
 
-      const share = {
-        created_at: "2026-03-17",
-        expiration_date: "2026-04-17",
-        id: 1,
-        owner: { name: "put.io" },
-        push_token: "push",
-        token: "public-token",
-        user_file: { file_type: "FOLDER", id: 7, name: "Shared" },
-      };
-
+  it.effect("creates a public share", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           createPublicShare(7),
@@ -241,7 +261,11 @@ describe("sharing domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ id: 1 });
+    }),
+  );
 
+  it.effect("lists public shares", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listPublicShares(),
@@ -249,7 +273,11 @@ describe("sharing domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("gets the current public share", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getPublicShare(),
@@ -257,7 +285,11 @@ describe("sharing domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ token: "public-token" });
+    }),
+  );
 
+  it.effect("lists public share files", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listPublicShareFiles({
@@ -281,7 +313,11 @@ describe("sharing domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ total: 1 });
+    }),
+  );
 
+  it.effect("continues public share files", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           continuePublicShareFiles("cursor-1", { per_page: 2 }),
@@ -302,7 +338,11 @@ describe("sharing domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ files: [expect.objectContaining({ id: 7 })] });
+    }),
+  );
 
+  it.effect("gets a public share file URL", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getPublicShareFileUrl(7),

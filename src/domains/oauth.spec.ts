@@ -22,43 +22,47 @@ import {
 } from "./oauth.js";
 
 describe("oauth domain", () => {
+  const app = {
+    callback: "https://example.com/callback",
+    description: "SDK app",
+    has_icon: false,
+    hidden: false,
+    id: 9,
+    name: "SDK app",
+    secret: "secret",
+    website: "https://example.com",
+  };
+
   itSendsOkOnly([["POST", "/v2/oauth/apps/9/delete", deleteOAuthApp(9)]]);
 
-  it.effect("covers oauth endpoints and URL helpers", () =>
-    Effect.gen(function* () {
-      const app = {
-        callback: "https://example.com/callback",
-        description: "SDK app",
-        has_icon: false,
-        hidden: false,
+  it("builds the OAuth authorize URL", () => {
+    expect(
+      buildOAuthAuthorizeUrl({
+        oauthToken: "token-123",
+        query: { redirect_uri: "https://example.com/callback" },
+      }),
+    ).toBe(
+      "https://api.put.io/v2/oauth2/authorize?redirect_uri=https%3A%2F%2Fexample.com%2Fcallback&oauth_token=token-123",
+    );
+  });
+
+  it("builds the OAuth app icon request descriptor", () => {
+    expect(
+      buildOAuthAppIconRequest({
         id: 9,
-        name: "SDK app",
-        secret: "secret",
-        website: "https://example.com",
-      };
+        oauthToken: "token-123",
+      }),
+    ).toEqual({
+      headers: {
+        Authorization: "Token token-123",
+      },
+      method: "GET",
+      url: "https://api.put.io/v2/oauth/apps/9/icon",
+    });
+  });
 
-      expect(
-        buildOAuthAuthorizeUrl({
-          oauthToken: "token-123",
-          query: { redirect_uri: "https://example.com/callback" },
-        }),
-      ).toBe(
-        "https://api.put.io/v2/oauth2/authorize?redirect_uri=https%3A%2F%2Fexample.com%2Fcallback&oauth_token=token-123",
-      );
-
-      expect(
-        buildOAuthAppIconRequest({
-          id: 9,
-          oauthToken: "token-123",
-        }),
-      ).toEqual({
-        headers: {
-          Authorization: "Token token-123",
-        },
-        method: "GET",
-        url: "https://api.put.io/v2/oauth/apps/9/icon",
-      });
-
+  it.effect("queries OAuth apps", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           queryOAuthApps(),
@@ -66,7 +70,11 @@ describe("oauth domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("reads an OAuth app with and without edit mode", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getOAuthApp(9, { edit: true }),
@@ -90,19 +98,25 @@ describe("oauth domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ token: "token-123" });
+    }),
+  );
 
-      yield* provideSdk(
-        setOAuthAppIcon(9, {
-          icon: new Blob(["icon"], { type: "image/png" }),
-        }),
-        (request) => {
-          expect(getFormDataBody(request).get("icon")).toBeInstanceOf(Blob);
+  it.effect("sets an OAuth app icon", () =>
+    provideSdk(
+      setOAuthAppIcon(9, {
+        icon: new Blob(["icon"], { type: "image/png" }),
+      }),
+      (request) => {
+        expect(getFormDataBody(request).get("icon")).toBeInstanceOf(Blob);
 
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
+        return jsonResponse({ status: "OK" });
+      },
+      { accessToken: "token-123" },
+    ),
+  );
 
+  it.effect("creates an OAuth app", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           createOAuthApp({
@@ -124,7 +138,11 @@ describe("oauth domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ app: expect.objectContaining({ id: 9 }) });
+    }),
+  );
 
+  it.effect("updates an OAuth app", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           updateOAuthApp({
@@ -153,7 +171,11 @@ describe("oauth domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ token: null });
+    }),
+  );
 
+  it.effect("regenerates an OAuth app token", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           regenerateOAuthAppToken(9),
@@ -161,7 +183,11 @@ describe("oauth domain", () => {
           { accessToken: "token-123" },
         ),
       ).toBe("new-token");
+    }),
+  );
 
+  it.effect("lists popular OAuth apps", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getPopularOAuthApps(),

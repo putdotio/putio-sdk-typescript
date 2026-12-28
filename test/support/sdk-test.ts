@@ -13,6 +13,15 @@ import type {
 
 export type MockRequestHandler = (request: PutioHttpRequest) => Response;
 
+export const expectRoute = (
+  request: PutioHttpRequest,
+  method: PutioHttpRequest["method"],
+  path: string,
+) => {
+  expect(request.method).toBe(method);
+  expect(new URL(request.url).pathname).toBe(path);
+};
+
 export const expectFailure = <E>(exit: Exit.Exit<unknown, E>): E => {
   if (Exit.isSuccess(exit)) {
     throw new Error("Expected the effect to fail.");
@@ -40,6 +49,14 @@ export const jsonResponse = <TBody>(
       ...Object.fromEntries(new globalThis.Headers(init.headers).entries()),
     },
   });
+
+export const jsonRoute =
+  (method: PutioHttpRequest["method"], path: string, body: Schema.Json): MockRequestHandler =>
+  (request) => {
+    expectRoute(request, method, path);
+
+    return jsonResponse(body);
+  };
 
 export const emptyResponse = (init: ResponseInit = {}): Response => new Response(null, init);
 

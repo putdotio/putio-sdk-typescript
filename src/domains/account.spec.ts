@@ -14,6 +14,7 @@ import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 import { createPutioSdkPromiseClient } from "../core/client.js";
 
 import {
+  expectRoute,
   expectInvalidInputs,
   expectFailure,
   getFormBody,
@@ -98,6 +99,7 @@ describe("account domain", () => {
           pas: 1,
         }),
         (request) => {
+          expect(request.method).toBe("GET");
           expect(request.url).toBe("https://api.put.io/v2/account/info?download_token=1&pas=1");
 
           return jsonResponse({
@@ -244,6 +246,7 @@ describe("account domain", () => {
       const settings = yield* provideSdk(
         getAccountSettings(),
         (request) => {
+          expect(request.method).toBe("GET");
           expect(request.url).toBe("https://api.put.io/v2/account/settings");
 
           return jsonResponse({
@@ -267,6 +270,7 @@ describe("account domain", () => {
           username: "sdk-user",
         }),
         (request) => {
+          expect(request.method).toBe("POST");
           expect(request.url).toBe("https://api.put.io/v2/account/settings");
           expect(getJsonBody(request)).toEqual({
             diagnostics_enabled: false,
@@ -397,6 +401,7 @@ describe("account domain", () => {
       const languages = yield* provideSdk(
         listAccountSubtitleLanguages(),
         (request) => {
+          expect(request.method).toBe("GET");
           expect(request.url).toBe("https://api.put.io/v2/account/subtitle_languages");
 
           return jsonResponse({
@@ -437,6 +442,7 @@ describe("account domain", () => {
         provideSdk(
           listAccountConfirmations("mail_change"),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe(
               "https://api.put.io/v2/account/confirmation/list?type=mail_change",
             );
@@ -464,6 +470,8 @@ describe("account domain", () => {
       const clearResult = yield* provideSdk(
         clearAccount(clearOptions),
         (request) => {
+          expect(request.method).toBe("POST");
+
           const body = getFormBody(request);
           expect(request.url).toBe("https://api.put.io/v2/account/clear");
           expect(body.get("active_transfers")).toBe("true");
@@ -515,6 +523,8 @@ describe("account domain", () => {
       const destroyResult = yield* provideSdk(
         destroyAccount("secret"),
         (request) => {
+          expectRoute(request, "POST", "/v2/account/destroy");
+
           expect(getFormBody(request).get("current_password")).toBe("secret");
 
           return jsonResponse({ status: "OK" });

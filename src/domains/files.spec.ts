@@ -10,6 +10,8 @@ import type { PutioSdkContext } from "../core/http.js";
 import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
 import {
+  expectRoute,
+  jsonRoute,
   expectInvalidInputs,
   emptyResponse,
   expectFailure,
@@ -683,6 +685,7 @@ describe("files domain", () => {
         yield* provideSdk(
           getFile({ id: 0 }),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe("https://api.put.io/v2/files/0");
 
             return jsonResponse({
@@ -859,6 +862,7 @@ describe("files domain", () => {
           sort_by: "NAME_ASC",
         }),
         (request) => {
+          expect(request.method).toBe("GET");
           expect(request.url).toBe(
             "https://api.put.io/v2/files/list?per_page=2&sort_by=NAME_ASC&parent_id=5",
           );
@@ -905,6 +909,7 @@ describe("files domain", () => {
         yield* provideSdk(
           continueFiles("cursor-1", { per_page: 3 }),
           (request) => {
+            expect(request.method).toBe("POST");
             expect(request.url).toBe("https://api.put.io/v2/files/list/continue?per_page=3");
             expect(getFormBody(request).get("cursor")).toBe("cursor-1");
 
@@ -931,6 +936,7 @@ describe("files domain", () => {
             query: "sdk",
           }),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe("https://api.put.io/v2/files/search?per_page=25&query=sdk");
 
             return jsonResponse({
@@ -967,6 +973,7 @@ describe("files domain", () => {
         yield* provideSdk(
           continueSearch("cursor-2", { per_page: 5 }),
           (request) => {
+            expect(request.method).toBe("POST");
             expect(request.url).toBe("https://api.put.io/v2/files/search/continue?per_page=5");
             expect(getFormBody(request).get("cursor")).toBe("cursor-2");
 
@@ -1053,6 +1060,8 @@ describe("files domain", () => {
             parent_id: 0,
           }),
           (request) => {
+            expectRoute(request, "POST", "/v2/files/create-folder");
+
             const body = getFormBody(request);
             expect(body.get("name")).toBe("SDK");
             expect(body.get("parent_id")).toBe("0");
@@ -1082,6 +1091,8 @@ describe("files domain", () => {
             name: "Renamed",
           }),
           (request) => {
+            expectRoute(request, "POST", "/v2/files/rename");
+
             const body = getFormBody(request);
             expect(body.get("file_id")).toBe("9");
             expect(body.get("name")).toBe("Renamed");
@@ -1104,6 +1115,7 @@ describe("files domain", () => {
             skipTrash: true,
           }),
           (request) => {
+            expect(request.method).toBe("POST");
             expect(request.url).toBe(
               "https://api.put.io/v2/files/delete?partial_delete=true&skip_nonexistents=true&skip_owner_check=true&skip_trash=true",
             );
@@ -1131,6 +1143,7 @@ describe("files domain", () => {
             },
           ),
           (request) => {
+            expect(request.method).toBe("POST");
             expect(request.url).toBe(
               "https://api.put.io/v2/files/delete?partial_delete=true&skip_nonexistents=true",
             );
@@ -1156,6 +1169,8 @@ describe("files domain", () => {
         yield* provideSdk(
           moveFiles([9, 10], 7),
           (request) => {
+            expectRoute(request, "POST", "/v2/files/move");
+
             const body = getFormBody(request);
             expect(body.get("file_ids")).toBe("9,10");
             expect(body.get("parent_id")).toBe("7");
@@ -1179,6 +1194,8 @@ describe("files domain", () => {
             0,
           ),
           (request) => {
+            expectRoute(request, "POST", "/v2/files/move");
+
             const body = getFormBody(request);
             expect(body.get("cursor")).toBe("cursor-1");
             expect(body.get("file_ids")).toBe("9");
@@ -1326,9 +1343,11 @@ describe("files domain", () => {
   it.effect("reads the saved playback position", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(getStartFrom(9), () => jsonResponse({ start_from: 42, status: "OK" }), {
-          accessToken: "token-123",
-        }),
+        yield* provideSdk(
+          getStartFrom(9),
+          jsonRoute("GET", "/v2/files/9/start-from", { start_from: 42, status: "OK" }),
+          { accessToken: "token-123" },
+        ),
       ).toBe(42);
     }),
   );
@@ -1338,7 +1357,10 @@ describe("files domain", () => {
       expect(
         yield* provideSdk(
           getDownloadUrl(9),
-          () => jsonResponse({ status: "OK", url: "https://download.put.io/file" }),
+          jsonRoute("GET", "/v2/files/9/url", {
+            status: "OK",
+            url: "https://download.put.io/file",
+          }),
           { accessToken: "token-123" },
         ),
       ).toBe("https://download.put.io/file");
@@ -1353,6 +1375,7 @@ describe("files domain", () => {
             languages: ["en", "tr"],
           }),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe("https://api.put.io/v2/files/9/subtitles?languages=en%2Ctr");
 
             return jsonResponse({
@@ -1481,6 +1504,8 @@ describe("files domain", () => {
         yield* provideSdk(
           convertFilesToMp4([9, 10]),
           (request) => {
+            expectRoute(request, "POST", "/v2/files/convert_mp4");
+
             expect(getFormBody(request).get("file_ids")).toBe("9,10");
 
             return jsonResponse({ count: 2, status: "OK" });
@@ -1496,6 +1521,8 @@ describe("files domain", () => {
             ids: [9],
           }),
           (request) => {
+            expectRoute(request, "POST", "/v2/files/convert_mp4");
+
             const body = getFormBody(request);
             expect(body.get("cursor")).toBe("cursor-1");
             expect(body.get("file_ids")).toBe("9");
@@ -1513,10 +1540,9 @@ describe("files domain", () => {
       expect(
         yield* provideSdk(
           listActiveMp4Conversions(),
-          () =>
-            jsonResponse({
-              mp4s: [{ id: 9, name: "SDK File", percent_done: 50, status: "CONVERTING" }],
-            }),
+          jsonRoute("GET", "/v2/mp4/queue", {
+            mp4s: [{ id: 9, name: "SDK File", percent_done: 50, status: "CONVERTING" }],
+          }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
@@ -1532,6 +1558,8 @@ describe("files domain", () => {
           watched: true,
         }),
         (request) => {
+          expectRoute(request, "POST", "/v2/files/watch-status");
+
           const body = getFormBody(request);
           expect(body.get("cursor")).toBe("cursor-1");
           expect(body.get("file_ids")).toBe("9");
@@ -1568,6 +1596,8 @@ describe("files domain", () => {
             password: "secret",
           }),
           (request) => {
+            expectRoute(request, "POST", "/v2/files/extract");
+
             const body = getFormBody(request);
             expect(body.get("user_file_ids")).toBe("9");
             expect(body.get("password")).toBe("secret");
@@ -1597,20 +1627,19 @@ describe("files domain", () => {
       expect(
         yield* provideSdk(
           listFileExtractions(),
-          () =>
-            jsonResponse({
-              extractions: [
-                {
-                  files: [9],
-                  id: 1,
-                  message: null,
-                  name: "SDK Archive",
-                  num_parts: 1,
-                  status: "EXTRACTING",
-                },
-              ],
-              status: "OK",
-            }),
+          jsonRoute("GET", "/v2/files/extract", {
+            extractions: [
+              {
+                files: [9],
+                id: 1,
+                message: null,
+                name: "SDK Archive",
+                num_parts: 1,
+                status: "EXTRACTING",
+              },
+            ],
+            status: "OK",
+          }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
@@ -1636,6 +1665,7 @@ describe("files domain", () => {
         yield* provideSdk(
           findNextFile(9, "VIDEO"),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe("https://api.put.io/v2/files/9/next-file?file_type=VIDEO");
 
             return jsonResponse({
@@ -1654,11 +1684,10 @@ describe("files domain", () => {
       expect(
         yield* provideSdk(
           findNextVideo(9),
-          () =>
-            jsonResponse({
-              next_video: { id: 11, name: "Next Video", parent_id: 0 },
-              status: "OK",
-            }),
+          jsonRoute("GET", "/v2/files/9/next-video", {
+            next_video: { id: 11, name: "Next Video", parent_id: 0 },
+            status: "OK",
+          }),
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ id: 11 });
@@ -1686,6 +1715,8 @@ describe("files domain", () => {
             parentId: 7,
           }),
           (request) => {
+            expect(request.method).toBe("POST");
+
             const body = getFormDataBody(request);
             expect(request.url).toBe("https://upload.put.io/v2/files/upload");
             expect(request.headers.get("authorization")).toBe("Token token-123");

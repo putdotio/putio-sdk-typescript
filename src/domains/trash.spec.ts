@@ -45,6 +45,7 @@ describe("trash domain", () => {
             per_page: 2,
           }),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe("https://api.put.io/v2/trash/list?per_page=2");
 
             return jsonResponse({
@@ -80,6 +81,7 @@ describe("trash domain", () => {
         yield* provideSdk(
           continueTrash("cursor-1", { per_page: 2 }),
           (request) => {
+            expect(request.method).toBe("POST");
             expect(request.url).toBe("https://api.put.io/v2/trash/list/continue?per_page=2");
             expect(getFormBody(request).get("cursor")).toBe("cursor-1");
 

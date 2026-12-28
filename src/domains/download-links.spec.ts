@@ -3,6 +3,8 @@ import { Effect } from "effect";
 import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
 import {
+  expectRoute,
+  jsonRoute,
   expectInvalidInputs,
   expectFailure,
   getFormBody,
@@ -36,6 +38,8 @@ describe("download links domain", () => {
             ids: [7, 8],
           }),
           (request) => {
+            expectRoute(request, "POST", "/v2/download_links/create");
+
             const body = getFormBody(request);
             expect(body.get("cursor")).toBe("cursor-1");
             expect(body.get("file_ids")).toBe("7,8");
@@ -53,16 +57,15 @@ describe("download links domain", () => {
       expect(
         yield* provideSdk(
           getDownloadLinks(17),
-          () =>
-            jsonResponse({
-              links: {
-                download_links: ["https://download.put.io/1"],
-                media_links: [],
-                mp4_links: [],
-              },
-              links_status: "DONE",
-              status: "OK",
-            }),
+          jsonRoute("GET", "/v2/download_links/17", {
+            links: {
+              download_links: ["https://download.put.io/1"],
+              media_links: [],
+              mp4_links: [],
+            },
+            links_status: "DONE",
+            status: "OK",
+          }),
           { accessToken: "token-123" },
         ),
       ).toMatchObject({

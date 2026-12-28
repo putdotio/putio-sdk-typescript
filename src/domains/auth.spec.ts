@@ -31,6 +31,8 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  expectRoute,
+  jsonRoute,
   expectInvalidInputs,
   expectFailure,
   getAuthorizationHeader,
@@ -181,6 +183,7 @@ describe("auth domain", () => {
           username: "sdk",
         }),
         (request) => {
+          expect(request.method).toBe("PUT");
           expect(request.url).toBe(
             "https://api.put.io/v2/oauth2/authorizations/clients/42/fingerprint-1?callback_url=https%3A%2F%2Fexample.com%2Fcallback&client_name=putio-typescript-sdk&client_secret=secret",
           );
@@ -200,12 +203,24 @@ describe("auth domain", () => {
     }),
   );
 
+  it.effect("logs in without a fingerprint using only the client ID in the path", () =>
+    provideSdk(
+      login({ clientId: 42, clientSecret: "secret", password: "pass", username: "sdk" }),
+      jsonRoute("PUT", "/v2/oauth2/authorizations/clients/42", {
+        access_token: "token-123",
+        user_id: 1,
+      }),
+    ),
+  );
+
   it.effect("logs out with the configured token", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(logout(), () => jsonResponse({ status: "OK" }), {
-          accessToken: "token-123",
-        }),
+        yield* provideSdk(
+          logout(),
+          jsonRoute("POST", "/v2/oauth/grants/logout", { status: "OK" }),
+          { accessToken: "token-123" },
+        ),
       ).toEqual({ status: "OK" });
     }),
   );
@@ -221,6 +236,7 @@ describe("auth domain", () => {
             username: "sdk",
           }),
           (request) => {
+            expect(request.method).toBe("POST");
             expect(request.url).toBe("https://api.put.io/v2/registration/register");
             expect(getAuthorizationHeader(request)).toBeUndefined();
             expect(getFormBody(request).get("username")).toBe("sdk");
@@ -236,6 +252,7 @@ describe("auth domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(exists("username", "sdk"), (request) => {
+          expect(request.method).toBe("GET");
           expect(request.url).toBe("https://api.put.io/v2/registration/exists/username?value=sdk");
 
           return jsonResponse({ exists: true, status: "OK" });
@@ -247,8 +264,12 @@ describe("auth domain", () => {
   it.effect("reads a voucher", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(getVoucher("voucher"), () =>
-          jsonResponse({ status: "OK", voucher: { days: 7, owner: "sdk" } }),
+        yield* provideSdk(
+          getVoucher("voucher"),
+          jsonRoute("GET", "/v2/registration/voucher/voucher", {
+            status: "OK",
+            voucher: { days: 7, owner: "sdk" },
+          }),
         ),
       ).toEqual({ days: 7, owner: "sdk" });
     }),
@@ -257,8 +278,12 @@ describe("auth domain", () => {
   it.effect("reads a gift card", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(getGiftCard("gift"), () =>
-          jsonResponse({ gift_card: { days: 30, plan: true }, status: "OK" }),
+        yield* provideSdk(
+          getGiftCard("gift"),
+          jsonRoute("GET", "/v2/registration/gift_card/gift", {
+            gift_card: { days: 30, plan: true },
+            status: "OK",
+          }),
         ),
       ).toEqual({ days: 30, plan: true });
     }),
@@ -267,8 +292,12 @@ describe("auth domain", () => {
   it.effect("reads a family invite", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(getFamilyInvite("family"), () =>
-          jsonResponse({ invite: { owner: "owner", plan: "family" }, status: "OK" }),
+        yield* provideSdk(
+          getFamilyInvite("family"),
+          jsonRoute("GET", "/v2/registration/family/family", {
+            invite: { owner: "owner", plan: "family" },
+            status: "OK",
+          }),
         ),
       ).toEqual({ owner: "owner", plan: "family" });
     }),
@@ -277,8 +306,9 @@ describe("auth domain", () => {
   it.effect("reads a friend invite", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(getFriendInvite("friend"), () =>
-          jsonResponse({
+        yield* provideSdk(
+          getFriendInvite("friend"),
+          jsonRoute("GET", "/v2/registration/friend/friend", {
             invite: {
               inviter: "owner",
               plan: { code: "pro", name: "Pro", period: 30 },
@@ -297,6 +327,8 @@ describe("auth domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(forgotPassword("sdk@put.io"), (request) => {
+          expectRoute(request, "POST", "/v2/registration/password/forgot");
+
           expect(getFormBody(request).get("mail")).toBe("sdk@put.io");
 
           return jsonResponse({ status: "OK" });
@@ -309,6 +341,8 @@ describe("auth domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(resetPassword("key-1", "secret"), (request) => {
+          expectRoute(request, "POST", "/v2/registration/password/reset");
+
           const body = getFormBody(request);
           expect(body.get("key")).toBe("key-1");
           expect(body.get("password")).toBe("secret");
@@ -323,6 +357,7 @@ describe("auth domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(getCode({ appId: 9, clientName: "TV" }), (request) => {
+          expect(request.method).toBe("GET");
           expect(request.url).toBe("https://api.put.io/v2/oauth2/oob/code?app_id=9&client_name=TV");
 
           return jsonResponse({
@@ -341,8 +376,12 @@ describe("auth domain", () => {
   it.effect("checks an OOB code match", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(checkCodeMatch("PUTIO1"), () =>
-          jsonResponse({ oauth_token: "oauth-token", status: "OK" }),
+        yield* provideSdk(
+          checkCodeMatch("PUTIO1"),
+          jsonRoute("GET", "/v2/oauth2/oob/code/PUTIO1", {
+            oauth_token: "oauth-token",
+            status: "OK",
+          }),
         ),
       ).toBe("oauth-token");
     }),
@@ -354,6 +393,8 @@ describe("auth domain", () => {
         yield* provideSdk(
           linkDevice("PUTIO1"),
           (request) => {
+            expectRoute(request, "POST", "/v2/oauth2/oob/code");
+
             expect(getFormBody(request).get("code")).toBe("PUTIO1");
 
             return jsonResponse(authApp);
@@ -373,9 +414,15 @@ describe("auth domain", () => {
   it.effect("lists granted applications", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(grants(), () => jsonResponse({ apps: [authApp.app], status: "OK" }), {
-          accessToken: "token-123",
-        }),
+        yield* provideSdk(
+          grants(),
+          (request) => {
+            expect(request.method).toBe("GET");
+
+            return jsonResponse({ apps: [authApp.app], status: "OK" });
+          },
+          { accessToken: "token-123" },
+        ),
       ).toHaveLength(1);
     }),
   );
@@ -385,24 +432,23 @@ describe("auth domain", () => {
       expect(
         yield* provideSdk(
           clients(),
-          () =>
-            jsonResponse({
-              clients: [
-                {
-                  active: true,
-                  app_id: 7,
-                  app_name: "SDK App",
-                  client_name: "TV",
-                  created_at: "2026-03-17T00:00:00Z",
-                  id: 8,
-                  ip_address: "127.0.0.1",
-                  last_used_at: null,
-                  note: null,
-                  user_agent: "Agent",
-                },
-              ],
-              status: "OK",
-            }),
+          jsonRoute("GET", "/v2/oauth/clients/", {
+            clients: [
+              {
+                active: true,
+                app_id: 7,
+                app_name: "SDK App",
+                client_name: "TV",
+                created_at: "2026-03-17T00:00:00Z",
+                id: 8,
+                ip_address: "127.0.0.1",
+                last_used_at: null,
+                note: null,
+                user_agent: "Agent",
+              },
+            ],
+            status: "OK",
+          }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
@@ -412,9 +458,11 @@ describe("auth domain", () => {
   it.effect("revokes an app grant", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(revokeApp(7), () => jsonResponse({ status: "OK" }), {
-          accessToken: "token-123",
-        }),
+        yield* provideSdk(
+          revokeApp(7),
+          jsonRoute("POST", "/v2/oauth/grants/7/delete", { status: "OK" }),
+          { accessToken: "token-123" },
+        ),
       ).toEqual({ status: "OK" });
     }),
   );
@@ -422,9 +470,11 @@ describe("auth domain", () => {
   it.effect("revokes a client", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(revokeClient(8), () => jsonResponse({ status: "OK" }), {
-          accessToken: "token-123",
-        }),
+        yield* provideSdk(
+          revokeClient(8),
+          jsonRoute("POST", "/v2/oauth/clients/8/delete", { status: "OK" }),
+          { accessToken: "token-123" },
+        ),
       ).toEqual({ status: "OK" });
     }),
   );
@@ -432,9 +482,11 @@ describe("auth domain", () => {
   it.effect("revokes all clients", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(revokeAllClients(), () => jsonResponse({ status: "OK" }), {
-          accessToken: "token-123",
-        }),
+        yield* provideSdk(
+          revokeAllClients(),
+          jsonRoute("POST", "/v2/oauth/clients/delete-all", { status: "OK" }),
+          { accessToken: "token-123" },
+        ),
       ).toEqual({ status: "OK" });
     }),
   );
@@ -443,6 +495,7 @@ describe("auth domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(validateToken("token-123"), (request) => {
+          expect(request.method).toBe("GET");
           expect(request.url).toBe("https://api.put.io/v2/oauth2/validate?oauth_token=token-123");
 
           return jsonResponse({
@@ -461,13 +514,12 @@ describe("auth domain", () => {
       expect(
         yield* provideSdk(
           generateTOTP(),
-          () =>
-            jsonResponse({
-              recovery_codes: { codes: [{ code: "abc", used_at: null }], created_at: "2026-03-17" },
-              secret: "secret",
-              status: "OK",
-              uri: "otpauth://totp/sdk",
-            }),
+          jsonRoute("POST", "/v2/two_factor/generate/totp", {
+            recovery_codes: { codes: [{ code: "abc", used_at: null }], created_at: "2026-03-17" },
+            secret: "secret",
+            status: "OK",
+            uri: "otpauth://totp/sdk",
+          }),
           { accessToken: "token-123" },
         ),
       ).toEqual({
@@ -482,6 +534,7 @@ describe("auth domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(verifyTOTP("temp-token", "123456"), (request) => {
+          expect(request.method).toBe("POST");
           expect(request.url).toBe("https://api.put.io/v2/two_factor/verify/totp");
           expect(request.headers.get("authorization")).toBe("Token temp-token");
           expect(getFormBody(request).get("code")).toBe("123456");
@@ -504,11 +557,10 @@ describe("auth domain", () => {
       expect(
         yield* provideSdk(
           getRecoveryCodes(),
-          () =>
-            jsonResponse({
-              recovery_codes: { codes: [{ code: "abc", used_at: null }], created_at: "2026-03-17" },
-              status: "OK",
-            }),
+          jsonRoute("GET", "/v2/two_factor/recovery_codes", {
+            recovery_codes: { codes: [{ code: "abc", used_at: null }], created_at: "2026-03-17" },
+            status: "OK",
+          }),
           { accessToken: "token-123" },
         ),
       ).toEqual({
@@ -523,11 +575,10 @@ describe("auth domain", () => {
       expect(
         yield* provideSdk(
           regenerateRecoveryCodes(),
-          () =>
-            jsonResponse({
-              recovery_codes: { codes: [{ code: "xyz", used_at: null }], created_at: "2026-03-18" },
-              status: "OK",
-            }),
+          jsonRoute("POST", "/v2/two_factor/recovery_codes/refresh", {
+            recovery_codes: { codes: [{ code: "xyz", used_at: null }], created_at: "2026-03-18" },
+            status: "OK",
+          }),
           { accessToken: "token-123" },
         ),
       ).toEqual({

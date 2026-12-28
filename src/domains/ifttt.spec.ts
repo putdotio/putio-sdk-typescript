@@ -3,6 +3,8 @@ import { Effect } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  expectRoute,
+  jsonRoute,
   expectInvalidInputs,
   expectFailure,
   getFormBody,
@@ -15,9 +17,11 @@ describe("ifttt domain", () => {
   it.effect("reads whether IFTTT is enabled", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(getIftttStatus(), () => jsonResponse({ enabled: true, status: "OK" }), {
-          accessToken: "token-123",
-        }),
+        yield* provideSdk(
+          getIftttStatus(),
+          jsonRoute("GET", "/v2/ifttt-client/status", { enabled: true, status: "OK" }),
+          { accessToken: "token-123" },
+        ),
       ).toEqual({ enabled: true });
     }),
   );
@@ -37,6 +41,8 @@ describe("ifttt domain", () => {
         },
       }),
       (request) => {
+        expectRoute(request, "POST", "/v2/ifttt-client/event");
+
         const body = getFormBody(request);
         expect(body.get("client_name")).toBe("SDK");
         expect(body.get("event_type")).toBe("playback_started");

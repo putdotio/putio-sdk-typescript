@@ -2,6 +2,8 @@ import { Effect } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  expectRoute,
+  jsonRoute,
   expectInvalidInputs,
   getFormDataBody,
   jsonResponse,
@@ -66,7 +68,7 @@ describe("oauth domain", () => {
       expect(
         yield* provideSdk(
           queryOAuthApps(),
-          () => jsonResponse({ apps: [{ ...app, users: 10 }], status: "OK" }),
+          jsonRoute("GET", "/v2/oauth/apps", { apps: [{ ...app, users: 10 }], status: "OK" }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
@@ -79,6 +81,7 @@ describe("oauth domain", () => {
         yield* provideSdk(
           getOAuthApp(9, { edit: true }),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe("https://api.put.io/v2/oauth/apps/9/edit");
 
             return jsonResponse({ app, status: "OK", token: "token-123" });
@@ -107,6 +110,8 @@ describe("oauth domain", () => {
         icon: new Blob(["icon"], { type: "image/png" }),
       }),
       (request) => {
+        expectRoute(request, "POST", "/v2/oauth/apps/9/icon");
+
         expect(getFormDataBody(request).get("icon")).toBeInstanceOf(Blob);
 
         return jsonResponse({ status: "OK" });
@@ -128,6 +133,8 @@ describe("oauth domain", () => {
             website: "https://example.com",
           }),
           (request) => {
+            expectRoute(request, "POST", "/v2/oauth/apps/register");
+
             const body = getFormDataBody(request);
             expect(body.get("icon")).toBeInstanceOf(Blob);
             expect(body.get("name")).toBe("SDK app");
@@ -152,6 +159,8 @@ describe("oauth domain", () => {
             website: "https://example.com",
           }),
           (request) => {
+            expectRoute(request, "POST", "/v2/oauth/apps/9");
+
             const body = getFormDataBody(request);
             expect(body.get("description")).toBe("Updated SDK app");
 
@@ -179,7 +188,10 @@ describe("oauth domain", () => {
       expect(
         yield* provideSdk(
           regenerateOAuthAppToken(9),
-          () => jsonResponse({ access_token: "new-token", status: "OK" }),
+          jsonRoute("POST", "/v2/oauth/apps/9/regenerate_token", {
+            access_token: "new-token",
+            status: "OK",
+          }),
           { accessToken: "token-123" },
         ),
       ).toBe("new-token");
@@ -191,22 +203,21 @@ describe("oauth domain", () => {
       expect(
         yield* provideSdk(
           getPopularOAuthApps(),
-          () =>
-            jsonResponse({
-              apps: [
-                {
-                  description: "Popular SDK app",
-                  has_icon: false,
-                  hidden: false,
-                  id: 10,
-                  maker: "put.io",
-                  name: "Popular SDK app",
-                  users: 99,
-                  website: "https://example.com",
-                },
-              ],
-              status: "OK",
-            }),
+          jsonRoute("GET", "/v2/oauth/apps/popular", {
+            apps: [
+              {
+                description: "Popular SDK app",
+                has_icon: false,
+                hidden: false,
+                id: 10,
+                maker: "put.io",
+                name: "Popular SDK app",
+                users: 99,
+                website: "https://example.com",
+              },
+            ],
+            status: "OK",
+          }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);

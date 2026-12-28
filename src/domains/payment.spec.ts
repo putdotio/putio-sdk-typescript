@@ -3,6 +3,8 @@ import { PutioOperationError } from "../core/errors.js";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  expectRoute,
+  jsonRoute,
   expectInvalidInputs,
   expectFailure,
   getAuthorizationHeader,
@@ -106,7 +108,7 @@ describe("payment domain", () => {
   it.effect("reads payment info with and without last payment", () =>
     Effect.gen(function* () {
       expect(
-        yield* provideSdk(getPaymentInfo(), () => jsonResponse(paymentInfo), {
+        yield* provideSdk(getPaymentInfo(), jsonRoute("GET", "/v2/payment/info", paymentInfo), {
           accessToken: "token-123",
         }),
       ).toEqual(paymentInfo);
@@ -135,7 +137,7 @@ describe("payment domain", () => {
       expect(
         yield* provideSdk(
           listPaymentPlans(),
-          () => jsonResponse({ plans: [paymentPlan], status: "OK" }),
+          jsonRoute("GET", "/v2/payment/plans", { plans: [paymentPlan], status: "OK" }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
@@ -146,6 +148,8 @@ describe("payment domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(listPaymentOptions(), (request) => {
+          expectRoute(request, "GET", "/v2/payment/options");
+
           expect(getAuthorizationHeader(request)).toBeUndefined();
 
           return jsonResponse({
@@ -177,6 +181,7 @@ describe("payment domain", () => {
             unreported_only: true,
           }),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe("https://api.put.io/v2/payment/history?unreported_only=true");
 
             return jsonResponse({
@@ -214,11 +219,10 @@ describe("payment domain", () => {
       expect(
         yield* provideSdk(
           listPaymentInvites(),
-          () =>
-            jsonResponse({
-              status: "OK",
-              vouchers: [{ is_converted: false, url: "https://put.io/voucher", used_by: null }],
-            }),
+          jsonRoute("GET", "/v2/payment/invites", {
+            status: "OK",
+            vouchers: [{ is_converted: false, url: "https://put.io/voucher", used_by: null }],
+          }),
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
@@ -235,6 +239,7 @@ describe("payment domain", () => {
             plan_path: "pro/monthly",
           }),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe(
               "https://api.put.io/v2/payment/change_plan/pro%2Fmonthly?coupon_code=SAVE20&payment_type=credit-card",
             );
@@ -296,6 +301,7 @@ describe("payment domain", () => {
           plan_path: "pro/monthly",
         }),
         (request) => {
+          expect(request.method).toBe("POST");
           expect(request.url).toBe(
             "https://api.put.io/v2/payment/change_plan/pro%2Fmonthly?coupon_code=SAVE20",
           );
@@ -334,6 +340,7 @@ describe("payment domain", () => {
         yield* provideSdk(
           confirmFastspringOrder("ref-1"),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe("https://api.put.io/v2/payment/fs-confirm/ref-1");
 
             return jsonResponse({ confirmed: true, status: "OK" });
@@ -363,6 +370,7 @@ describe("payment domain", () => {
         yield* provideSdk(
           getPaymentVoucherInfo("voucher-1"),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe("https://api.put.io/v2/payment/redeem_voucher/voucher-1");
 
             return jsonResponse({
@@ -389,15 +397,19 @@ describe("payment domain", () => {
   );
 
   it.effect("redeems a payment voucher", () =>
-    provideSdk(redeemPaymentVoucher("voucher-1"), () => jsonResponse({ status: "OK" }), {
-      accessToken: "token-123",
-    }),
+    provideSdk(
+      redeemPaymentVoucher("voucher-1"),
+      jsonRoute("POST", "/v2/payment/redeem_voucher/voucher-1", { status: "OK" }),
+      { accessToken: "token-123" },
+    ),
   );
 
   it.effect("reports payments", () =>
     provideSdk(
       reportPayments([1, 2]),
       (request) => {
+        expectRoute(request, "POST", "/v2/payment/report");
+
         expect(getFormBody(request).get("payment_ids")).toBe("1,2");
 
         return jsonResponse({ status: "OK" });
@@ -413,6 +425,8 @@ describe("payment domain", () => {
         product_id: 5,
       }),
       (request) => {
+        expectRoute(request, "POST", "/v2/payment/paddle_waiting_payment");
+
         const body = getFormBody(request);
         expect(body.get("checkout_id")).toBe("checkout-1");
         expect(body.get("product_id")).toBe("5");
@@ -429,6 +443,7 @@ describe("payment domain", () => {
         yield* provideSdk(
           getPaddleBillingInvoiceUrl(123),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe(
               "https://api.put.io/v2/payment/methods/paddle_billing/invoice/123",
             );
@@ -447,6 +462,7 @@ describe("payment domain", () => {
         yield* provideSdk(
           createPaddleBillingUpdatePaymentMethodTransaction(456),
           (request) => {
+            expect(request.method).toBe("GET");
             expect(request.url).toBe(
               "https://api.put.io/v2/payment/methods/paddle_billing/update_payment_method/456",
             );
@@ -465,6 +481,8 @@ describe("payment domain", () => {
         yield* provideSdk(
           createOpenNodeCharge("plan/path"),
           (request) => {
+            expectRoute(request, "POST", "/v2/payment/methods/opennode/charge");
+
             expect(getFormBody(request).get("plan_fs_path")).toBe("plan/path");
 
             return jsonResponse({

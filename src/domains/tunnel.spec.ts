@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 
-import { jsonResponse, provideSdk } from "../../test/support/sdk-test.js";
+import { jsonRoute, provideSdk } from "../../test/support/sdk-test.js";
 import { listTunnelRoutes } from "./tunnel.js";
 
 describe("tunnel domain", () => {
@@ -10,17 +10,16 @@ describe("tunnel domain", () => {
       expect(
         yield* provideSdk(
           listTunnelRoutes(),
-          () =>
-            jsonResponse({
-              routes: [
-                {
-                  description: "Default route",
-                  hosts: ["1.1.1.1"],
-                  name: "default",
-                },
-              ],
-              status: "OK",
-            }),
+          jsonRoute("GET", "/v2/tunnel/routes", {
+            routes: [
+              {
+                description: "Default route",
+                hosts: ["1.1.1.1"],
+                name: "default",
+              },
+            ],
+            status: "OK",
+          }),
           { accessToken: "token-123" },
         ),
       ).toEqual([

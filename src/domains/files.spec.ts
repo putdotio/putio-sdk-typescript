@@ -1163,6 +1163,24 @@ describe("files domain", () => {
     }),
   );
 
+  it.effect.each([
+    { selection: "IDs", call: deleteFiles([9, 10, 11], { partialDelete: true }) },
+    {
+      selection: "a cursor",
+      call: deleteFileSelection({ cursor: "cursor-1" }, { partialDelete: true }),
+    },
+  ])("preserves the skipped count and cursor after deleting by $selection", ({ call }) =>
+    Effect.gen(function* () {
+      const result = yield* provideSdk(
+        call,
+        jsonRoute("POST", "/v2/files/delete", { cursor: "cursor-2", skipped: 2, status: "OK" }),
+        { accessToken: "token-123" },
+      );
+
+      expect(result).toMatchObject({ cursor: "cursor-2", skipped: 2 });
+    }),
+  );
+
   it.effect("moves files and selections", () =>
     Effect.gen(function* () {
       expect(
@@ -1209,6 +1227,26 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual([]);
+    }),
+  );
+
+  it.effect.each([
+    { selection: "IDs", call: moveFiles([9, 10, 11], 7) },
+    { selection: "a cursor", call: moveFileSelection({ cursor: "cursor-1" }, 7) },
+  ])("keeps each move error with its file when moving by $selection", ({ call }) =>
+    Effect.gen(function* () {
+      const errors = [
+        { id: 10, name: "report.pdf", error_type: "NAME_ALREADY_EXIST", status_code: 400 },
+        { id: 11, name: null, error_type: "FileNotFound", status_code: 404 },
+      ];
+
+      const result = yield* provideSdk(
+        call,
+        jsonRoute("POST", "/v2/files/move", { errors, status: "OK" }),
+        { accessToken: "token-123" },
+      );
+
+      expect(result).toEqual(errors);
     }),
   );
 

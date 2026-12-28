@@ -253,6 +253,43 @@ describe("transfers domain", () => {
     }),
   );
 
+  it.effect("keeps created transfers and the errors for rejected URLs in the same batch", () =>
+    Effect.gen(function* () {
+      const first = "https://example.com/first";
+      const second = "https://example.com/second";
+      const missingParent = "https://example.com/missing-parent";
+
+      const errors = [
+        { url: "not-a-url", error_type: "UNSUPPORTED_URI_SCHEME", status_code: 400 },
+        { url: missingParent, error_type: "PARENT_NOT_FOUND", status_code: 404 },
+      ];
+
+      const result = yield* provideSdk(
+        addManyTransfers([
+          { url: first },
+          { url: "not-a-url" },
+          { url: second },
+          { url: missingParent, save_parent_id: 99 },
+        ]),
+        jsonRoute("POST", "/v2/transfers/add-multi", {
+          errors,
+          status: "OK",
+          transfers: [
+            { ...transfer, id: 11, source: first },
+            { ...transfer, id: 12, source: second },
+          ],
+        }),
+        { accessToken: "token-123" },
+      );
+
+      expect(result.errors).toEqual(errors);
+      expect(result.transfers).toMatchObject([
+        { id: 11, source: first },
+        { id: 12, source: second },
+      ]);
+    }),
+  );
+
   it.effect("adds transfer trackers", () =>
     Effect.gen(function* () {
       expect(
@@ -347,6 +384,18 @@ describe("transfers domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual({ deleted_ids: [11] });
+    }),
+  );
+
+  it.effect("returns only the transfer IDs the server cleaned", () =>
+    Effect.gen(function* () {
+      const result = yield* provideSdk(
+        cleanTransfers([11, 12, 13]),
+        jsonRoute("POST", "/v2/transfers/clean", { deleted_ids: [11, 13], status: "OK" }),
+        { accessToken: "token-123" },
+      );
+
+      expect(result.deleted_ids).toEqual([11, 13]);
     }),
   );
 

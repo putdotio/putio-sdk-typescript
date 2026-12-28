@@ -1,7 +1,6 @@
 import { Effect } from "effect";
 import type { Schema } from "effect";
 import { createPutioSdkEffectClient } from "../core/client.js";
-import type { PutioHttpRequest } from "../core/http.js";
 import { PutioOperationError, PutioContractError, PutioValidationError } from "../core/errors.js";
 import { describe, expect, it } from "@effect/vitest";
 
@@ -25,9 +24,19 @@ const listTrashWithSize = (trashSize: string) =>
   );
 
 describe("trash domain", () => {
-  itSendsOkOnly([["POST", "/v2/trash/empty", emptyTrash()]]);
+  const { trash } = createPutioSdkEffectClient();
+  itSendsOkOnly([
+    ["POST", "/v2/trash/empty", emptyTrash()],
+    ["POST", "/v2/trash/restore", trash.restore({ file_ids: [1, 2] }), ["file_ids", "1,2"]],
+    [
+      "POST",
+      "/v2/trash/delete",
+      trash.delete({ cursor: "cursor-1", useCursor: true }),
+      ["cursor", "cursor-1"],
+    ],
+  ]);
 
-  it.effect("covers trash endpoints", () =>
+  it.effect("lists trash and continues from a cursor", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
@@ -82,31 +91,6 @@ describe("trash domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ files: [] });
-
-      const { trash } = createPutioSdkEffectClient();
-      const writes: Array<PutioHttpRequest> = [];
-      yield* provideSdk(
-        Effect.all([
-          trash.restore({ file_ids: [1, 2] }),
-          trash.delete({ cursor: "cursor-1", useCursor: true }),
-        ]),
-        (request) => {
-          writes.push(request);
-
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
-      expect(
-        writes.map((request) => [
-          request.method,
-          new URL(request.url).pathname,
-          ...getFormBody(request),
-        ]),
-      ).toEqual([
-        ["POST", "/v2/trash/restore", ["file_ids", "1,2"]],
-        ["POST", "/v2/trash/delete", ["cursor", "cursor-1"]],
-      ]);
     }),
   );
 

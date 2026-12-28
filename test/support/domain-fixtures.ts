@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 
 import type { PutioSdkContext } from "../../src/core/http.js";
 
-import { expectFailure, jsonResponse, provideSdk } from "./sdk-test.js";
+import { expectFailure, getFormBody, jsonResponse, provideSdk } from "./sdk-test.js";
 
 export const sharedFile = {
   content_type: null,
@@ -38,18 +38,28 @@ type OkOnlyRoute = readonly [
   string,
   string,
   Effect.Effect<unknown, { readonly _tag: string }, PutioSdkContext>,
+  ...Array<readonly [string, string]>,
 ];
 
 export const itSendsOkOnly = (routes: ReadonlyArray<OkOnlyRoute>) =>
-  it.effect.each(routes)("sends an OK-only operation to %s %s", ([method, path, effect]) =>
-    provideSdk(
-      effect,
-      (request) => {
-        expect(request.method).toBe(method);
-        expect(new URL(request.url).pathname).toBe(path);
+  it.effect.each(routes)("sends an OK-only operation to %s %s", ([method, path, effect, ...form]) =>
+    Effect.gen(function* () {
+      let requestCount = 0;
+      yield* provideSdk(
+        effect,
+        (request) => {
+          requestCount += 1;
+          expect(request.method).toBe(method);
+          expect(new URL(request.url).pathname).toBe(path);
 
-        return jsonResponse({ status: "OK" });
-      },
-      { accessToken: "token-123" },
-    ),
+          if (form.length > 0) {
+            expect([...getFormBody(request)]).toEqual(form);
+          }
+
+          return jsonResponse({ status: "OK" });
+        },
+        { accessToken: "token-123" },
+      );
+      expect(requestCount).toBe(1);
+    }),
   );

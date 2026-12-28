@@ -115,6 +115,9 @@ const get = (query: FileQuery | undefined) => getFile({ id: 1, query });
 const getChild = (query: FileQuery | undefined) => getFileChild({ name: "a", parentId: 0, query });
 
 describe("files domain", () => {
+  const accessTokenConfig = { accessToken: "token-123", baseUrl: "https://api.put.io" };
+  const downloadToken = "download-123";
+
   it.effect("preserves a null codec name in subtitle media info", () =>
     Effect.gen(function* () {
       const stream = { codec_type: "subtitle", codec_name: null };
@@ -465,55 +468,54 @@ describe("files domain", () => {
     ),
   );
 
-  it.effect("builds direct access URLs and config-backed helpers", () =>
+  it("builds direct access URLs", () => {
+    expect(
+      buildFileApiDownloadUrl("https://api.put.io", 42, {
+        name: "hello world.mp4",
+        downloadToken: "token-123",
+        useTunnel: false,
+      }),
+    ).toBe(
+      "https://api.put.io/v2/files/42/download/hello%20world.mp4?notunnel=1&oauth_token=token-123",
+    );
+
+    expect(
+      buildFileApiContentUrl("https://api.put.io", 42, {
+        downloadToken: "token-123",
+      }),
+    ).toBe("https://api.put.io/v2/files/42/stream?oauth_token=token-123");
+
+    expect(
+      buildFileApiMp4DownloadUrl("https://api.put.io", 42, {
+        convert: true,
+        name: "hello world.mp4",
+        downloadToken: "token-123",
+        useTunnel: false,
+      }),
+    ).toBe(
+      "https://api.put.io/v2/files/42/mp4/download/hello%20world.mp4?notunnel=1&convert=1&oauth_token=token-123",
+    );
+
+    expect(
+      buildFileHlsStreamUrl("https://api.put.io", 42, {
+        maxSubtitleCount: 2,
+        downloadToken: "token-123",
+        playOriginal: false,
+        subtitleLanguages: ["en", "tr"],
+      }),
+    ).toBe(
+      "https://api.put.io/v2/files/42/hls/media.m3u8?max_subtitle_count=2&oauth_token=token-123&original=0&subtitle_languages=en%2Ctr",
+    );
+
+    expect(
+      buildFileXspfPlaylistUrl("https://api.put.io", 42, {
+        downloadToken: "token-123",
+      }),
+    ).toBe("https://api.put.io/v2/files/42/xspf?oauth_token=token-123");
+  });
+
+  it.effect("builds config-backed direct access URLs", () =>
     Effect.gen(function* () {
-      expect(
-        buildFileApiDownloadUrl("https://api.put.io", 42, {
-          name: "hello world.mp4",
-          downloadToken: "token-123",
-          useTunnel: false,
-        }),
-      ).toBe(
-        "https://api.put.io/v2/files/42/download/hello%20world.mp4?notunnel=1&oauth_token=token-123",
-      );
-
-      expect(
-        buildFileApiContentUrl("https://api.put.io", 42, {
-          downloadToken: "token-123",
-        }),
-      ).toBe("https://api.put.io/v2/files/42/stream?oauth_token=token-123");
-
-      expect(
-        buildFileApiMp4DownloadUrl("https://api.put.io", 42, {
-          convert: true,
-          name: "hello world.mp4",
-          downloadToken: "token-123",
-          useTunnel: false,
-        }),
-      ).toBe(
-        "https://api.put.io/v2/files/42/mp4/download/hello%20world.mp4?notunnel=1&convert=1&oauth_token=token-123",
-      );
-
-      expect(
-        buildFileHlsStreamUrl("https://api.put.io", 42, {
-          maxSubtitleCount: 2,
-          downloadToken: "token-123",
-          playOriginal: false,
-          subtitleLanguages: ["en", "tr"],
-        }),
-      ).toBe(
-        "https://api.put.io/v2/files/42/hls/media.m3u8?max_subtitle_count=2&oauth_token=token-123&original=0&subtitle_languages=en%2Ctr",
-      );
-
-      expect(
-        buildFileXspfPlaylistUrl("https://api.put.io", 42, {
-          downloadToken: "token-123",
-        }),
-      ).toBe("https://api.put.io/v2/files/42/xspf?oauth_token=token-123");
-
-      const accessTokenConfig = { accessToken: "token-123", baseUrl: "https://api.put.io" };
-      const downloadToken = "download-123";
-
       const configBackedUrls = yield* Effect.all([
         provideConfig(getApiDownloadUrl(42, { downloadToken }), accessTokenConfig),
         provideConfig(getApiContentUrl(42, { downloadToken, useTunnel: false }), accessTokenConfig),
@@ -532,7 +534,11 @@ describe("files domain", () => {
         "https://api.put.io/v2/files/42/hls/media.m3u8?oauth_token=download-123",
         "https://api.put.io/v2/files/42/xspf?oauth_token=download-123",
       ]);
+    }),
+  );
 
+  it.effect("builds upload requests from configuration", () =>
+    Effect.gen(function* () {
       const uploadRequest = yield* provideConfig(
         createFileUploadRequest({
           file: new Blob(["hello"], { type: "text/plain" }),
@@ -552,7 +558,11 @@ describe("files domain", () => {
       });
       expect(uploadRequest.body.get("filename")).toBe("hello.txt");
       expect(uploadRequest.body.get("parent_id")).toBe("7");
+    }),
+  );
 
+  it.effect("rejects invalid config-backed direct access URL inputs", () =>
+    Effect.gen(function* () {
       const missingDownloadToken = yield* Effect.all([
         // @ts-expect-error JavaScript callers can omit the download token.
         Effect.exit(provideConfig(getApiDownloadUrl(42, {}), accessTokenConfig)),
@@ -653,7 +663,7 @@ describe("files domain", () => {
     }),
   );
 
-  it.effect("covers file reads, searches, and requested-field validation", () =>
+  it.effect("reads a file and the root folder", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
@@ -683,7 +693,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ id: 0, name: "Root" });
+    }),
+  );
 
+  it.effect("decodes requested video metadata and playback issues", () =>
+    Effect.gen(function* () {
       const file = yield* provideSdk(
         getFile({
           id: 9,
@@ -773,7 +787,11 @@ describe("files domain", () => {
       expect(file.content_type_and_codecs).toContain("codecs");
       expect(file.media_info?.mime_type).toBe("video/mp4");
       expect(file.video_metadata?.width).toBe(1280);
+    }),
+  );
 
+  it.effect("reports requested fields missing from a file response", () =>
+    Effect.gen(function* () {
       const validationExit = yield* Effect.exit(
         provideSdk(
           getFile({
@@ -830,7 +848,11 @@ describe("files domain", () => {
           missingField: expectedField,
         });
       }
+    }),
+  );
 
+  it.effect("lists folder contents and files shared with the user", () =>
+    Effect.gen(function* () {
       const listResponse = yield* provideSdk(
         queryFiles(5, {
           per_page: 2,
@@ -874,7 +896,11 @@ describe("files domain", () => {
       );
 
       expect(sharedWithYou.total).toBe(1);
+    }),
+  );
 
+  it.effect("continues a file listing", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           continueFiles("cursor-1", { per_page: 3 }),
@@ -893,7 +919,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ files: [expect.objectContaining({ id: 9 })] });
+    }),
+  );
 
+  it.effect("searches files and rejects an invalid query", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           searchFiles({
@@ -928,7 +958,11 @@ describe("files domain", () => {
       );
 
       expect(expectFailure(invalidSearch)).toBeInstanceOf(PutioValidationError);
+    }),
+  );
 
+  it.effect("continues a file search", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           continueSearch("cursor-2", { per_page: 5 }),
@@ -1010,7 +1044,7 @@ describe("files domain", () => {
     }),
   );
 
-  it.effect("covers file mutation endpoints and bulk helpers", () =>
+  it.effect("creates folders", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
@@ -1036,7 +1070,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ id: 10, name: "SDK" });
+    }),
+  );
 
+  it.effect("renames files", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           renameFile({
@@ -1053,7 +1091,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("deletes files and selections", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           deleteFiles([9, 10], {
@@ -1105,7 +1147,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ skipped: 1 });
+    }),
+  );
 
+  it.effect("moves files and selections", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           moveFiles([9, 10], 7),
@@ -1268,14 +1314,18 @@ describe("files domain", () => {
       }),
   );
 
-  it.effect("covers playback, subtitle, conversion, extraction, and next-file helpers", () =>
+  it.effect("reads the saved playback position", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(getStartFrom(9), () => jsonResponse({ start_from: 42, status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toBe(42);
+    }),
+  );
 
+  it.effect("gets a file download URL", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getDownloadUrl(9),
@@ -1283,7 +1333,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toBe("https://download.put.io/file");
+    }),
+  );
 
+  it.effect("lists file subtitles", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listFileSubtitles(9, {
@@ -1310,7 +1364,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ default: "en", subtitles: [expect.any(Object)] });
+    }),
+  );
 
+  it.effect("saves a fractional playback position", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           setStartFrom({
@@ -1327,7 +1385,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("resets the saved playback position", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           resetStartFrom(9),
@@ -1342,7 +1404,11 @@ describe("files domain", () => {
           },
         ),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("reads queued and active MP4 conversion status", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getMp4Status(9),
@@ -1359,7 +1425,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual({ id: 9, status: "IN_QUEUE" });
+    }),
+  );
 
+  it.effect("reports an unavailable MP4 when starting a conversion", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           convertFileToMp4(9),
@@ -1367,29 +1437,37 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ status: "NOT_AVAILABLE" });
+    }),
+  );
 
-      yield* provideSdk(
-        deleteFileMp4(9),
-        (request) => {
-          expect(request.method).toBe("DELETE");
-          expect(new URL(request.url).pathname).toBe("/v2/files/9/mp4");
+  it.effect("deletes a converted MP4", () =>
+    provideSdk(
+      deleteFileMp4(9),
+      (request) => {
+        expect(request.method).toBe("DELETE");
+        expect(new URL(request.url).pathname).toBe("/v2/files/9/mp4");
 
-          return emptyResponse({ status: 200 });
-        },
-        { accessToken: "token-123" },
-      );
+        return emptyResponse({ status: 200 });
+      },
+      { accessToken: "token-123" },
+    ),
+  );
 
-      yield* provideSdk(
-        putMp4ToMyFiles(9),
-        (request) => {
-          expect(request.method).toBe("GET");
-          expect(new URL(request.url).pathname).toBe("/v2/files/9/put-mp4-to-my-folders");
+  it.effect("saves the converted MP4 to My Files", () =>
+    provideSdk(
+      putMp4ToMyFiles(9),
+      (request) => {
+        expect(request.method).toBe("GET");
+        expect(new URL(request.url).pathname).toBe("/v2/files/9/put-mp4-to-my-folders");
 
-          return emptyResponse({ status: 200 });
-        },
-        { accessToken: "token-123" },
-      );
+        return emptyResponse({ status: 200 });
+      },
+      { accessToken: "token-123" },
+    ),
+  );
 
+  it.effect("converts file IDs and cursor selections to MP4", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           convertFilesToMp4([9, 10]),
@@ -1418,7 +1496,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toBe(1);
+    }),
+  );
 
+  it.effect("lists active MP4 conversions", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listActiveMp4Conversions(),
@@ -1429,7 +1511,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("sets file watch status", () =>
+    Effect.gen(function* () {
       yield* provideSdk(
         setFilesWatchStatus({
           cursor: "cursor-1",
@@ -1461,7 +1547,11 @@ describe("files domain", () => {
         },
         { accessToken: "token-123" },
       );
+    }),
+  );
 
+  it.effect("starts extraction with the file IDs and password", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           extractFiles({
@@ -1490,7 +1580,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("lists file extractions", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listFileExtractions(),
@@ -1511,18 +1605,24 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
-      yield* provideSdk(
-        deleteFileExtraction(1),
-        (request) => {
-          expect(request.method).toBe("DELETE");
-          expect(new URL(request.url).pathname).toBe("/v2/files/extract/1");
+  it.effect("deletes a file extraction", () =>
+    provideSdk(
+      deleteFileExtraction(1),
+      (request) => {
+        expect(request.method).toBe("DELETE");
+        expect(new URL(request.url).pathname).toBe("/v2/files/extract/1");
 
-          return emptyResponse({ status: 200 });
-        },
-        { accessToken: "token-123" },
-      );
+        return emptyResponse({ status: 200 });
+      },
+      { accessToken: "token-123" },
+    ),
+  );
 
+  it.effect("finds the next file by type", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           findNextFile(9, "VIDEO"),
@@ -1537,7 +1637,11 @@ describe("files domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ id: 10 });
+    }),
+  );
 
+  it.effect("finds the next video", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           findNextVideo(9),
@@ -1552,17 +1656,19 @@ describe("files domain", () => {
     }),
   );
 
-  it.effect("covers upload helpers and upload result validation", () =>
+  it("builds upload form data", () => {
+    const uploadFormData = createFileUploadFormData({
+      file: new Blob(["hello"], { type: "text/plain" }),
+      fileName: "hello.txt",
+      parentId: 7,
+    });
+
+    expect(uploadFormData.get("filename")).toBe("hello.txt");
+    expect(uploadFormData.get("parent_id")).toBe("7");
+  });
+
+  it.effect("uploads files and validates upload results", () =>
     Effect.gen(function* () {
-      const uploadFormData = createFileUploadFormData({
-        file: new Blob(["hello"], { type: "text/plain" }),
-        fileName: "hello.txt",
-        parentId: 7,
-      });
-
-      expect(uploadFormData.get("filename")).toBe("hello.txt");
-      expect(uploadFormData.get("parent_id")).toBe("7");
-
       expect(
         yield* provideSdk(
           uploadFile({

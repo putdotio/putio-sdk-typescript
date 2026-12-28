@@ -12,54 +12,58 @@ import {
 import { getIftttStatus, sendIftttEvent } from "./ifttt.js";
 
 describe("ifttt domain", () => {
-  it.effect("covers ifttt status and event routes", () =>
+  it.effect("reads whether IFTTT is enabled", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(getIftttStatus(), () => jsonResponse({ enabled: true, status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toEqual({ enabled: true });
-
-      yield* provideSdk(
-        sendIftttEvent({
-          clientName: "SDK",
-          eventType: "playback_started",
-          ingredients: {
-            client_id: "sdk",
-            client_name: "SDK",
-            created_at: "2026-08-02T00:00:00Z",
-            file_id: 7,
-            file_name: "SDK File",
-            file_type: "VIDEO",
-          },
-        }),
-        (request) => {
-          const body = getFormBody(request);
-          expect(body.get("client_name")).toBe("SDK");
-          expect(body.get("event_type")).toBe("playback_started");
-          expect(body.get("ingredients")).toContain("file_id");
-          expect(body.get("ingredients")).toContain("created_at");
-
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
-
-      yield* provideSdk(
-        sendIftttEvent({
-          eventType: "custom_event",
-          ingredients: { nested: { enabled: true } },
-        }),
-        (request) => {
-          const body = getFormBody(request);
-          expect(body.get("event_type")).toBe("custom_event");
-          expect(body.get("ingredients")).toContain('"nested"');
-
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
     }),
+  );
+
+  it.effect("sends playback details with the client name", () =>
+    provideSdk(
+      sendIftttEvent({
+        clientName: "SDK",
+        eventType: "playback_started",
+        ingredients: {
+          client_id: "sdk",
+          client_name: "SDK",
+          created_at: "2026-08-02T00:00:00Z",
+          file_id: 7,
+          file_name: "SDK File",
+          file_type: "VIDEO",
+        },
+      }),
+      (request) => {
+        const body = getFormBody(request);
+        expect(body.get("client_name")).toBe("SDK");
+        expect(body.get("event_type")).toBe("playback_started");
+        expect(body.get("ingredients")).toContain("file_id");
+        expect(body.get("ingredients")).toContain("created_at");
+
+        return jsonResponse({ status: "OK" });
+      },
+      { accessToken: "token-123" },
+    ),
+  );
+
+  it.effect("preserves nested ingredients in a custom event", () =>
+    provideSdk(
+      sendIftttEvent({
+        eventType: "custom_event",
+        ingredients: { nested: { enabled: true } },
+      }),
+      (request) => {
+        const body = getFormBody(request);
+        expect(body.get("event_type")).toBe("custom_event");
+        expect(body.get("ingredients")).toContain('"nested"');
+
+        return jsonResponse({ status: "OK" });
+      },
+      { accessToken: "token-123" },
+    ),
   );
 
   it.effect("rejects invalid ifttt inputs before transport", () =>

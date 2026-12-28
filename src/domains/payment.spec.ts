@@ -103,7 +103,7 @@ describe("payment domain", () => {
     ).toMatchObject({ type: "success" });
   });
 
-  it.effect("covers payment info, lists, and preview flows", () =>
+  it.effect("reads payment info with and without last payment", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(getPaymentInfo(), () => jsonResponse(paymentInfo), {
@@ -127,7 +127,11 @@ describe("payment domain", () => {
         ...paymentInfo,
         last_payment: {},
       });
+    }),
+  );
 
+  it.effect("lists payment plans", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listPaymentPlans(),
@@ -135,7 +139,11 @@ describe("payment domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("lists payment options", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(listPaymentOptions(), (request) => {
           expect(getAuthorizationHeader(request)).toBeUndefined();
@@ -158,7 +166,11 @@ describe("payment domain", () => {
           suitable_plan_types: ["subscription"],
         },
       ]);
+    }),
+  );
 
+  it.effect("lists payment history", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listPaymentHistory({
@@ -194,7 +206,11 @@ describe("payment domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("lists payment invites", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listPaymentInvites(),
@@ -206,7 +222,11 @@ describe("payment domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("previews a payment change plan", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           previewPaymentChangePlan({
@@ -266,7 +286,7 @@ describe("payment domain", () => {
     }),
   );
 
-  it.effect("covers payment change submission and follow-up mutation endpoints", () =>
+  it.effect("submits a payment change plan and classifies checkout", () =>
     Effect.gen(function* () {
       const checkout = yield* provideSdk(
         submitPaymentChangePlan({
@@ -305,7 +325,11 @@ describe("payment domain", () => {
       expect(classifyPaymentChangePlanResponse(checkout)).toMatchObject({
         type: "checkout",
       });
+    }),
+  );
 
+  it.effect("confirms a FastSpring order", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           confirmFastspringOrder("ref-1"),
@@ -317,18 +341,24 @@ describe("payment domain", () => {
           { accessToken: "token-123" },
         ),
       ).toBe(true);
+    }),
+  );
 
-      yield* provideSdk(
-        stopPaymentSubscription(),
-        (request) => {
-          expect(request.method).toBe("POST");
-          expect(new URL(request.url).pathname).toBe("/v2/payment/stop_subscription");
+  it.effect("stops a payment subscription", () =>
+    provideSdk(
+      stopPaymentSubscription(),
+      (request) => {
+        expect(request.method).toBe("POST");
+        expect(new URL(request.url).pathname).toBe("/v2/payment/stop_subscription");
 
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
+        return jsonResponse({ status: "OK" });
+      },
+      { accessToken: "token-123" },
+    ),
+  );
 
+  it.effect("reads a payment voucher", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getPaymentVoucherInfo("voucher-1"),
@@ -355,36 +385,46 @@ describe("payment domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ new_remaining_days: 10 });
+    }),
+  );
 
-      yield* provideSdk(redeemPaymentVoucher("voucher-1"), () => jsonResponse({ status: "OK" }), {
-        accessToken: "token-123",
-      });
+  it.effect("redeems a payment voucher", () =>
+    provideSdk(redeemPaymentVoucher("voucher-1"), () => jsonResponse({ status: "OK" }), {
+      accessToken: "token-123",
+    }),
+  );
 
-      yield* provideSdk(
-        reportPayments([1, 2]),
-        (request) => {
-          expect(getFormBody(request).get("payment_ids")).toBe("1,2");
+  it.effect("reports payments", () =>
+    provideSdk(
+      reportPayments([1, 2]),
+      (request) => {
+        expect(getFormBody(request).get("payment_ids")).toBe("1,2");
 
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
+        return jsonResponse({ status: "OK" });
+      },
+      { accessToken: "token-123" },
+    ),
+  );
 
-      yield* provideSdk(
-        createPaddleWaitingPayment({
-          checkout_id: "checkout-1",
-          product_id: 5,
-        }),
-        (request) => {
-          const body = getFormBody(request);
-          expect(body.get("checkout_id")).toBe("checkout-1");
-          expect(body.get("product_id")).toBe("5");
+  it.effect("creates a Paddle waiting payment", () =>
+    provideSdk(
+      createPaddleWaitingPayment({
+        checkout_id: "checkout-1",
+        product_id: 5,
+      }),
+      (request) => {
+        const body = getFormBody(request);
+        expect(body.get("checkout_id")).toBe("checkout-1");
+        expect(body.get("product_id")).toBe("5");
 
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
+        return jsonResponse({ status: "OK" });
+      },
+      { accessToken: "token-123" },
+    ),
+  );
 
+  it.effect("reads a Paddle Billing invoice URL", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getPaddleBillingInvoiceUrl(123),
@@ -398,7 +438,11 @@ describe("payment domain", () => {
           { accessToken: "token-123" },
         ),
       ).toBe("https://paddle.test/invoice.pdf");
+    }),
+  );
 
+  it.effect("creates a Paddle Billing update payment method transaction", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           createPaddleBillingUpdatePaymentMethodTransaction(456),
@@ -412,7 +456,11 @@ describe("payment domain", () => {
           { accessToken: "token-123" },
         ),
       ).toBe("txn_123");
+    }),
+  );
 
+  it.effect("creates an OpenNode charge", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           createOpenNodeCharge("plan/path"),

@@ -70,7 +70,7 @@ const transfer = {
 };
 
 describe("transfers domain", () => {
-  it.effect("covers transfer endpoints", () =>
+  it.effect("lists transfers", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
@@ -90,7 +90,11 @@ describe("transfers domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ total: 1 });
+    }),
+  );
 
+  it.effect("continues transfer listing", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           continueTransfers("cursor-1", { per_page: 3 }),
@@ -107,13 +111,21 @@ describe("transfers domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ transfers: [expect.objectContaining({ id: 11 })] });
+    }),
+  );
 
+  it.effect("gets a transfer", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(getTransfer(11), () => jsonResponse({ status: "OK", transfer }), {
           accessToken: "token-123",
         }),
       ).toMatchObject({ id: 11 });
+    }),
+  );
 
+  it.effect("downloads a transfer torrent", () =>
+    Effect.gen(function* () {
       expect(
         Array.from(
           yield* provideSdk(
@@ -128,13 +140,21 @@ describe("transfers domain", () => {
           ),
         ),
       ).toEqual([0x64, 0x38, 0x3a]);
+    }),
+  );
 
+  it.effect("counts transfers", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(countTransfers(), () => jsonResponse({ count: 3, status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toBe(3);
+    }),
+  );
 
+  it.effect("inspects transfer URL info", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getTransferInfo(["https://example.com/a", "https://example.com/b"]),
@@ -160,7 +180,11 @@ describe("transfers domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ disk_avail: 100 });
+    }),
+  );
 
+  it.effect("adds a transfer", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           addTransfer({
@@ -179,7 +203,11 @@ describe("transfers domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ id: 11 });
+    }),
+  );
 
+  it.effect("adds many transfers", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           addManyTransfers([
@@ -208,7 +236,11 @@ describe("transfers domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ transfers: [expect.objectContaining({ id: 11 })] });
+    }),
+  );
 
+  it.effect("adds transfer trackers", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           addTransferTrackers({
@@ -226,7 +258,11 @@ describe("transfers domain", () => {
           { accessToken: "token-123" },
         ),
       ).toBeUndefined();
+    }),
+  );
 
+  it.effect("removes transfers by ID or filter", () =>
+    Effect.gen(function* () {
       yield* provideSdk(
         removeTransfers({ ids: [11, 12] }),
         (request) => {
@@ -263,17 +299,23 @@ describe("transfers domain", () => {
         },
         { accessToken: "token-123" },
       );
+    }),
+  );
 
-      yield* provideSdk(
-        cancelTransfers([11, 12]),
-        (request) => {
-          expect(getFormBody(request).get("transfer_ids")).toBe("11,12");
+  it.effect("cancels transfers", () =>
+    provideSdk(
+      cancelTransfers([11, 12]),
+      (request) => {
+        expect(getFormBody(request).get("transfer_ids")).toBe("11,12");
 
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
+        return jsonResponse({ status: "OK" });
+      },
+      { accessToken: "token-123" },
+    ),
+  );
 
+  it.effect("cleans transfers", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           cleanTransfers([11]),
@@ -285,7 +327,11 @@ describe("transfers domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual({ deleted_ids: [11] });
+    }),
+  );
 
+  it.effect("retries a transfer", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           retryTransfer(11),
@@ -297,27 +343,31 @@ describe("transfers domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ id: 11 });
-
-      yield* provideSdk(
-        reannounceTransfer(11),
-        (request) => {
-          expect(getFormBody(request).get("id")).toBe("11");
-
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
-
-      yield* provideSdk(
-        stopTransferRecording(11),
-        (request) => {
-          expect(getFormBody(request).get("transfer_id")).toBe("11");
-
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
     }),
+  );
+
+  it.effect("reannounces a transfer", () =>
+    provideSdk(
+      reannounceTransfer(11),
+      (request) => {
+        expect(getFormBody(request).get("id")).toBe("11");
+
+        return jsonResponse({ status: "OK" });
+      },
+      { accessToken: "token-123" },
+    ),
+  );
+
+  it.effect("stops transfer recording", () =>
+    provideSdk(
+      stopTransferRecording(11),
+      (request) => {
+        expect(getFormBody(request).get("transfer_id")).toBe("11");
+
+        return jsonResponse({ status: "OK" });
+      },
+      { accessToken: "token-123" },
+    ),
   );
 
   it.effect("rejects invalid transfer utility inputs before transport", () =>

@@ -5,7 +5,7 @@ import { jsonResponse, provideSdk } from "../../test/support/sdk-test.js";
 import { createFriendInvite, listFriendInvites } from "./friend-invites.js";
 
 describe("friend invites domain", () => {
-  it.effect("covers friend invite endpoints", () =>
+  it.effect("lists friend invites and the remaining limit", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
@@ -22,7 +22,11 @@ describe("friend invites domain", () => {
         invites: [{ code: "friend-1", created_at: "2026-03-17", user: null }],
         remaining_limit: 4,
       });
+    }),
+  );
 
+  it.effect("returns the new friend invite code", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           createFriendInvite(),

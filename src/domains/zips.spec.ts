@@ -13,7 +13,7 @@ import { cancelZip, createZip, getZip, listZips } from "./zips.js";
 describe("zips domain", () => {
   itSendsOkOnly([["GET", "/v2/zips/9/cancel", cancelZip(9)]]);
 
-  it.effect("covers zip endpoints", () =>
+  it.effect("lists ZIP archives", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
@@ -26,7 +26,11 @@ describe("zips domain", () => {
           { accessToken: "token-123" },
         ),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("sends the cursor, exclusions and file IDs when creating a ZIP", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           createZip({
@@ -45,7 +49,11 @@ describe("zips domain", () => {
           { accessToken: "token-123" },
         ),
       ).toBe(9);
+    }),
+  );
 
+  it.effect("reads ZIP completion and missing files", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           getZip(9),

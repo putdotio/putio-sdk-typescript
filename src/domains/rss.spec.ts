@@ -51,20 +51,28 @@ describe("rss domain", () => {
     ["POST", "/v2/rss/1/retry-all", retryAllRssFeedItems(1)],
   ]);
 
-  it.effect("covers rss endpoints", () =>
+  it.effect("lists RSS feeds", () =>
     Effect.gen(function* () {
       expect(
         yield* provideSdk(listRssFeeds(), () => jsonResponse({ feeds: [rssFeed], status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toHaveLength(1);
+    }),
+  );
 
+  it.effect("gets an RSS feed", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(getRssFeed(1), () => jsonResponse({ feed: rssFeed, status: "OK" }), {
           accessToken: "token-123",
         }),
       ).toMatchObject({ id: 1 });
+    }),
+  );
 
+  it.effect("creates RSS feeds", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           createRssFeed({
@@ -105,7 +113,11 @@ describe("rss domain", () => {
           { accessToken: "token-123" },
         ),
       ).toMatchObject({ title: "SDK Feed" });
+    }),
+  );
 
+  it.effect("updates RSS feeds", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           updateRssFeed(1, {
@@ -145,7 +157,11 @@ describe("rss domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual({ status: "OK" });
+    }),
+  );
 
+  it.effect("lists RSS feed items", () =>
+    Effect.gen(function* () {
       expect(
         yield* provideSdk(
           listRssFeedItems(1),

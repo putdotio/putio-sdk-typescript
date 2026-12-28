@@ -78,6 +78,17 @@ const baseAccountInfo = {
   warnings: {},
 };
 
+const clearOptions = {
+  active_transfers: true,
+  files: true,
+  finished_transfers: false,
+  friends: false,
+  history: true,
+  rss_feeds: false,
+  rss_logs: false,
+  trash: true,
+};
+
 describe("account domain", () => {
   it.effect("decodes account info and enforces requested-field contracts", () =>
     Effect.gen(function* () {
@@ -318,6 +329,13 @@ describe("account domain", () => {
     }),
   );
 
+  it.effect.each(Object.keys(clearOptions))("rejects clearing an account without %s", (flag) => {
+    const incomplete = { ...clearOptions };
+    Reflect.deleteProperty(incomplete, flag);
+
+    return expectInvalidInputs([clearAccount(incomplete)], { accessToken: "token-123" });
+  });
+
   it.effect("rejects invalid account request inputs before transport", () =>
     Effect.gen(function* () {
       yield* expectInvalidInputs([
@@ -444,16 +462,7 @@ describe("account domain", () => {
       });
 
       const clearResult = yield* provideSdk(
-        clearAccount({
-          active_transfers: true,
-          files: true,
-          finished_transfers: false,
-          friends: false,
-          history: true,
-          rss_feeds: false,
-          rss_logs: false,
-          trash: true,
-        }),
+        clearAccount(clearOptions),
         (request) => {
           const body = getFormBody(request);
           expect(request.url).toBe("https://api.put.io/v2/account/clear");

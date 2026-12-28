@@ -1201,15 +1201,22 @@ describe("files domain", () => {
         [
           createFolder({}),
           createFolder({ name: "", parent_id: -1 }),
+          createFolder({ name: "SDK", parent_id: -1 }),
           renameFile({ file_id: 0, name: "" }),
+          renameFile({ file_id: 0, name: "Renamed" }),
+          renameFile({ file_id: 9, name: "" }),
           deleteFiles([]),
           deleteFiles([0]),
           // @ts-expect-error JavaScript callers can omit the required selection.
           deleteFileSelection({}),
           moveFiles([], -1),
+          moveFiles([], 0),
+          moveFiles([9], -1),
           // @ts-expect-error JavaScript callers can omit the required selection.
           moveFileSelection({}, 0),
           setStartFrom({ file_id: 0, time: -1 }),
+          setStartFrom({ file_id: 0, time: 12.5 }),
+          setStartFrom({ file_id: 9, time: -1 }),
           resetStartFrom(0),
           convertFileToMp4(0),
           deleteFileMp4(0),
@@ -1226,6 +1233,8 @@ describe("files domain", () => {
             fileName: "",
             parentId: -1,
           }),
+          uploadFile({ file: new Blob(["hello"]), fileName: "" }),
+          uploadFile({ file: new Blob(["hello"]), parentId: -1 }),
           uploadFile(
             { file: new Blob(["hello"]) },
             {

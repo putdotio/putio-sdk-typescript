@@ -65,12 +65,15 @@ jobs:
             command: node ./scripts/test-compat-node.ts
           - target: browser-chromium
             browser: chromium
+            installFlags: --only-shell
             command: node ./scripts/test-compat-browser.ts
           - target: browser-firefox
             browser: firefox
             command: node ./scripts/test-compat-browser.ts
           - target: browser-webkit
             browser: webkit
+            # The hosted runner lacks WebKit's multimedia libraries.
+            installFlags: --with-deps
             command: node ./scripts/test-compat-browser.ts
           - target: bun
             command: node ./scripts/test-compat-bun.ts
@@ -100,7 +103,7 @@ jobs:
       - name: Install browser runtime
         if: startsWith(matrix.target, 'browser-')
         timeout-minutes: 10
-        run: vp exec playwright install --with-deps ${{ matrix.browser }}
+        run: vp exec playwright install ${{ matrix.installFlags }} ${{ matrix.browser }}
 
       - name: Verify compatibility
         run: ${{ matrix.command }}

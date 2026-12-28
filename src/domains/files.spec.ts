@@ -1386,6 +1386,40 @@ describe("files domain", () => {
     }),
   );
 
+  it.effect.each([
+    { method: "GET", call: getMp4Status(9) },
+    { method: "POST", call: convertFileToMp4(9) },
+  ])(
+    "distinguishes a failed MP4 conversion from an unknown status on $method",
+    ({ method, call }) =>
+      Effect.gen(function* () {
+        const options = { accessToken: "token-123" };
+
+        const failed = yield* provideSdk(
+          call,
+          (request) => {
+            expect(request.method).toBe(method);
+            expect(request.url).toBe("https://api.put.io/v2/files/9/mp4");
+
+            return jsonResponse({ mp4: { id: 9, status: "ERROR" }, status: "OK" });
+          },
+          options,
+        );
+
+        expect(failed).toEqual({ id: 9, status: "ERROR" });
+
+        const unknownStatus = yield* Effect.exit(
+          provideSdk(
+            call,
+            () => jsonResponse({ mp4: { id: 9, status: "UNKNOWN" }, status: "OK" }),
+            options,
+          ),
+        );
+
+        expect(expectFailure(unknownStatus)).toBeInstanceOf(PutioContractError);
+      }),
+  );
+
   it.effect("covers playback, subtitle, conversion, extraction, and next-file helpers", () =>
     Effect.gen(function* () {
       expect(

@@ -1,5 +1,7 @@
 import { join } from "node:path";
 
+import { loadEnvFiles } from "../../support/load-env-files.ts";
+
 type RequiredSecretKey = "PUTIO_TOKEN_FIRST_PARTY" | "PUTIO_TOKEN_THIRD_PARTY";
 
 type OptionalSecretKey =
@@ -9,18 +11,6 @@ type OptionalSecretKey =
   | "PUTIO_TOKEN_PAYMENT_OWNER"
   | "PUTIO_TOKEN_PAYMENT_SUB_ACCOUNT"
   | "PUTIO_TOKEN_SECONDARY";
-
-export const loadEnvFiles = (envFilePaths: ReadonlyArray<string>): void => {
-  for (const envFilePath of envFilePaths) {
-    try {
-      process.loadEnvFile(envFilePath);
-    } catch (error) {
-      if (!(error instanceof Error) || !("code" in error) || error.code !== "ENOENT") {
-        throw error;
-      }
-    }
-  }
-};
 
 const packageRoot = join(import.meta.dirname, "../../..");
 

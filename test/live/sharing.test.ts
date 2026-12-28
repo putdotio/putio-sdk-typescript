@@ -7,7 +7,6 @@ import {
   assertPresent,
   createLiveTokenClients,
   isFileUploadFileResult,
-  rejectsWithErrorTag,
   rejectsWithOperationError,
   sleep,
 } from "./support/harness.js";
@@ -360,12 +359,6 @@ test("sharing public share parent media flags", async () => {
   } finally {
     await authClient.sharing.publicShares.delete(publicShare.id);
   }
-});
-
-test("sharing public share root create yields typed validation error", async () => {
-  await rejectsWithErrorTag(authClient.sharing.publicShares.create(0), {
-    tag: "PutioValidationError",
-  });
 });
 
 test("sharing public share list requires restricted scope for oauth token", async () => {

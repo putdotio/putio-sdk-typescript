@@ -1,9 +1,10 @@
 import { Effect } from "effect";
-import { PutioOperationError, PutioContractError, PutioValidationError } from "../core/errors.js";
+import { PutioOperationError, PutioContractError } from "../core/errors.js";
 import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
 import { badCursorFailure } from "../../test/support/domain-fixtures.js";
 import {
+  expectInvalidInputs,
   arrayBufferResponse,
   expectFailure,
   getFormBody,
@@ -320,135 +321,46 @@ describe("transfers domain", () => {
   );
 
   it.effect("rejects invalid transfer utility inputs before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        Effect.exit(
-          // @ts-expect-error JavaScript callers can provide null instead of a query object.
-          provideSdk(listTransfers(null), handler, { accessToken: "token-123" }),
-        ),
-        Effect.exit(
-          provideSdk(listTransfers({ per_page: 0 }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(listTransfers({ per_page: 1.5 }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(provideSdk(continueTransfers(""), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          // @ts-expect-error JavaScript callers can provide null instead of a query object.
-          provideSdk(continueTransfers("cursor", null), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(continueTransfers("cursor", { per_page: 0 }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(provideSdk(getTransfer(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(getTransferTorrent(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(getTransferInfo([]), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(getTransferInfo(["https://example.com/a\nhttps://example.com/b"]), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(provideSdk(addTransfer({ url: "" }), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(addTransfer({ save_parent_id: -1, url: "https://example.com" }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can provide unknown request properties.
-            addTransfer({ unexpected: true, url: "https://example.com" }),
-            handler,
-            { accessToken: "token-123" },
-          ),
-        ),
-        Effect.exit(provideSdk(addManyTransfers([]), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(addManyTransfers([{ url: "" }]), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(addTransferTrackers({ trackers: [], transferId: 1 }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(addTransferTrackers({ trackers: ["one,two"], transferId: 1 }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(
-            addTransferTrackers({ trackers: ["udp://tracker example"], transferId: 1 }),
-            handler,
-            { accessToken: "token-123" },
-          ),
-        ),
-        Effect.exit(provideSdk(cancelTransfers([]), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(cancelTransfers([0]), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(cleanTransfers([-1]), handler, { accessToken: "token-123" })),
-        Effect.exit(
-          provideSdk(removeTransfers({ ids: [] }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can omit both required selectors.
-            removeTransfers({}),
-            handler,
-            { accessToken: "token-123" },
-          ),
-        ),
-        Effect.exit(
-          provideSdk(removeTransfers({ ids: [-1] }), handler, {
-            accessToken: "token-123",
-          }),
-        ),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can provide both mutually exclusive selectors.
-            removeTransfers({ filter: "all", ids: [1] }),
-            handler,
-            { accessToken: "token-123" },
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can provide unsupported filter literals.
-            removeTransfers({ filter: "pending" }),
-            handler,
-            { accessToken: "token-123" },
-          ),
-        ),
-        Effect.exit(provideSdk(retryTransfer(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(reannounceTransfer(0), handler, { accessToken: "token-123" })),
-        Effect.exit(provideSdk(stopTransferRecording(0), handler, { accessToken: "token-123" })),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs(
+      [
+        // @ts-expect-error JavaScript callers can provide null instead of a query object.
+        listTransfers(null),
+        listTransfers({ per_page: 0 }),
+        listTransfers({ per_page: 1.5 }),
+        continueTransfers(""),
+        // @ts-expect-error JavaScript callers can provide null instead of a query object.
+        continueTransfers("cursor", null),
+        continueTransfers("cursor", { per_page: 0 }),
+        getTransfer(0),
+        getTransferTorrent(0),
+        getTransferInfo([]),
+        getTransferInfo(["https://example.com/a\nhttps://example.com/b"]),
+        addTransfer({ url: "" }),
+        addTransfer({ save_parent_id: -1, url: "https://example.com" }),
+        // @ts-expect-error JavaScript callers can provide unknown request properties.
+        addTransfer({ unexpected: true, url: "https://example.com" }),
+        addManyTransfers([]),
+        addManyTransfers([{ url: "" }]),
+        addTransferTrackers({ trackers: [], transferId: 1 }),
+        addTransferTrackers({ trackers: ["one,two"], transferId: 1 }),
+        addTransferTrackers({ trackers: ["udp://tracker example"], transferId: 1 }),
+        cancelTransfers([]),
+        cancelTransfers([0]),
+        cleanTransfers([-1]),
+        removeTransfers({ ids: [] }),
+        // @ts-expect-error JavaScript callers can omit both required selectors.
+        removeTransfers({}),
+        removeTransfers({ ids: [-1] }),
+        // @ts-expect-error JavaScript callers can provide both mutually exclusive selectors.
+        removeTransfers({ filter: "all", ids: [1] }),
+        // @ts-expect-error JavaScript callers can provide unsupported filter literals.
+        removeTransfers({ filter: "pending" }),
+        retryTransfer(0),
+        reannounceTransfer(0),
+        stopTransferRecording(0),
+      ],
+      { accessToken: "token-123" },
+    ),
   );
 
   it.effect("names a transfer continue failure after the continue operation", () =>

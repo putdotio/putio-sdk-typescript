@@ -1,9 +1,8 @@
 import { Effect } from "effect";
-import { PutioValidationError } from "../core/errors.js";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
-  expectFailure,
+  expectInvalidInputs,
   getFormDataBody,
   jsonResponse,
   provideSdk,
@@ -190,14 +189,6 @@ describe("oauth domain", () => {
 
   it.effect("rejects invalid oauth app inputs before transport", () =>
     Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
       const validCreateInput = {
         callback: "https://example.com/callback",
         description: "A valid SDK application",
@@ -205,58 +196,26 @@ describe("oauth domain", () => {
         website: "https://example.com",
       };
 
-      const failures = yield* Effect.all([
-        Effect.exit(provideSdk(getOAuthApp(0), handler)),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can provide invalid option values.
-            getOAuthApp(1, { edit: "yes" }),
-            handler,
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            setOAuthAppIcon(0, { icon: new Blob(["icon"], { type: "image/png" }) }),
-            handler,
-          ),
-        ),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can provide non-Blob icon values.
-            setOAuthAppIcon(1, { icon: "icon" }),
-            handler,
-          ),
-        ),
-        Effect.exit(provideSdk(createOAuthApp({ ...validCreateInput, name: "app" }), handler)),
-        Effect.exit(
-          provideSdk(createOAuthApp({ ...validCreateInput, description: "too short" }), handler),
-        ),
-        Effect.exit(
-          provideSdk(createOAuthApp({ ...validCreateInput, website: "x".repeat(256) }), handler),
-        ),
-        Effect.exit(
-          provideSdk(createOAuthApp({ ...validCreateInput, callback: "x".repeat(256) }), handler),
-        ),
-        Effect.exit(
-          provideSdk(
-            updateOAuthApp({
-              callback: validCreateInput.callback,
-              description: "too short",
-              id: 1,
-              website: validCreateInput.website,
-            }),
-            handler,
-          ),
-        ),
-        Effect.exit(provideSdk(deleteOAuthApp(0), handler)),
-        Effect.exit(provideSdk(regenerateOAuthAppToken(0), handler)),
+      yield* expectInvalidInputs([
+        getOAuthApp(0),
+        // @ts-expect-error JavaScript callers can provide invalid option values.
+        getOAuthApp(1, { edit: "yes" }),
+        setOAuthAppIcon(0, { icon: new Blob(["icon"], { type: "image/png" }) }),
+        // @ts-expect-error JavaScript callers can provide non-Blob icon values.
+        setOAuthAppIcon(1, { icon: "icon" }),
+        createOAuthApp({ ...validCreateInput, name: "app" }),
+        createOAuthApp({ ...validCreateInput, description: "too short" }),
+        createOAuthApp({ ...validCreateInput, website: "x".repeat(256) }),
+        createOAuthApp({ ...validCreateInput, callback: "x".repeat(256) }),
+        updateOAuthApp({
+          callback: validCreateInput.callback,
+          description: "too short",
+          id: 1,
+          website: validCreateInput.website,
+        }),
+        deleteOAuthApp(0),
+        regenerateOAuthAppToken(0),
       ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
     }),
   );
 });

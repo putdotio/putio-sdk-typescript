@@ -1,11 +1,10 @@
-import { PutioValidationError } from "../core/errors.js";
 import { Effect } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 
 import { itSendsOkOnly } from "../../test/support/domain-fixtures.js";
 import {
+  expectInvalidInputs,
   arrayBufferResponse,
-  expectFailure,
   jsonResponse,
   provideSdk,
 } from "../../test/support/sdk-test.js";
@@ -87,29 +86,13 @@ describe("events domain", () => {
   );
 
   it.effect("rejects invalid event inputs before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        // @ts-expect-error JavaScript callers can provide null instead of a query object.
-        Effect.exit(provideSdk(listEvents(null), handler)),
-        Effect.exit(provideSdk(listEvents({ before: 0 }), handler)),
-        Effect.exit(provideSdk(listEvents({ per_page: 0 }), handler)),
-        Effect.exit(provideSdk(deleteEvent(0), handler)),
-        Effect.exit(provideSdk(getEventTorrent(0), handler)),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs([
+      // @ts-expect-error JavaScript callers can provide null instead of a query object.
+      listEvents(null),
+      listEvents({ before: 0 }),
+      listEvents({ per_page: 0 }),
+      deleteEvent(0),
+      getEventTorrent(0),
+    ]),
   );
 });

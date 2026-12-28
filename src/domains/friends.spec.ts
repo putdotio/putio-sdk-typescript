@@ -1,9 +1,8 @@
-import { PutioValidationError } from "../core/errors.js";
 import { Effect } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 
 import { sharedFile } from "../../test/support/domain-fixtures.js";
-import { expectFailure, jsonResponse, provideSdk } from "../../test/support/sdk-test.js";
+import { expectInvalidInputs, jsonResponse, provideSdk } from "../../test/support/sdk-test.js";
 import {
   approveFriendRequest,
   countWaitingRequests,
@@ -139,36 +138,15 @@ describe("friends domain", () => {
   );
 
   it.effect("rejects invalid friends requests before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const invalidHandler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        Effect.exit(provideSdk(searchFriends(""), invalidHandler)),
-        Effect.exit(provideSdk(sendFriendRequest(""), invalidHandler)),
-        Effect.exit(provideSdk(removeFriend(""), invalidHandler)),
-        Effect.exit(provideSdk(approveFriendRequest(""), invalidHandler)),
-        Effect.exit(provideSdk(denyFriendRequest(""), invalidHandler)),
-        Effect.exit(provideSdk(getFriendSharedFolder(""), invalidHandler)),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can supply non-string usernames.
-            searchFriends(null),
-            invalidHandler,
-          ),
-        ),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs([
+      searchFriends(""),
+      sendFriendRequest(""),
+      removeFriend(""),
+      approveFriendRequest(""),
+      denyFriendRequest(""),
+      getFriendSharedFolder(""),
+      // @ts-expect-error JavaScript callers can supply non-string usernames.
+      searchFriends(null),
+    ]),
   );
 });

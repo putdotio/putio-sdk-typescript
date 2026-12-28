@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { PutioOperationError, PutioValidationError, PutioContractError } from "../core/errors.js";
+import { PutioOperationError, PutioContractError } from "../core/errors.js";
 import {
   clearAccount,
   destroyAccount,
@@ -14,6 +14,7 @@ import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 import { createPutioSdkPromiseClient } from "../core/client.js";
 
 import {
+  expectInvalidInputs,
   expectFailure,
   getFormBody,
   getJsonBody,
@@ -319,115 +320,41 @@ describe("account domain", () => {
 
   it.effect("rejects invalid account request inputs before transport", () =>
     Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const invalidQuery = expectFailure(
-        yield* Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can still supply invalid query flags.
-            getAccountInfo({ download_token: 2 }),
-            handler,
-          ),
-        ),
-      );
-
-      const invalidNestedSettings = expectFailure(
-        yield* Effect.exit(
-          provideSdk(
-            saveAccountSettings({
-              two_factor_enabled: {
-                code: "123456",
-                // @ts-expect-error JavaScript callers can still supply invalid nested values.
-                enable: "yes",
-              },
-            }),
-            handler,
-          ),
-        ),
-      );
+      yield* expectInvalidInputs([
+        // @ts-expect-error JavaScript callers can still supply invalid query flags.
+        getAccountInfo({ download_token: 2 }),
+        saveAccountSettings({
+          two_factor_enabled: {
+            code: "123456",
+            // @ts-expect-error JavaScript callers can still supply invalid nested values.
+            enable: "yes",
+          },
+        }),
+        saveAccountSettings({
+          subtitle_languages: ["en", "tr", "de"],
+        }),
+        ...[-1, 101, 90.5].map((value) => saveAccountSettings({ played_threshold_percent: value })),
+        // @ts-expect-error JavaScript callers can supply unknown settings.
+        saveAccountSettings({ unknown_setting: true }),
+        // @ts-expect-error JavaScript callers can omit required clear flags.
+        clearAccount({ files: true }),
+        destroyAccount(""),
+        // @ts-expect-error JavaScript callers can supply unknown confirmation subjects.
+        listAccountConfirmations("username_change"),
+      ]);
 
       const sensitiveSettings = "settings-secret-value";
 
-      const invalidSensitiveSettings = expectFailure(
-        yield* Effect.exit(
-          provideSdk(
-            saveAccountSettings({
-              current_password: sensitiveSettings,
-              // @ts-expect-error JavaScript callers can supply non-string mail values.
-              mail: { value: sensitiveSettings },
-            }),
-            handler,
-          ),
-        ),
-      );
+      const [invalidSensitiveSettings, invalidPassword] = yield* expectInvalidInputs([
+        saveAccountSettings({
+          current_password: sensitiveSettings,
+          // @ts-expect-error JavaScript callers can supply non-string mail values.
+          mail: { value: sensitiveSettings },
+        }),
+        // @ts-expect-error JavaScript callers can supply non-string passwords.
+        destroyAccount({ value: "destroy-secret-value" }),
+      ]);
 
-      const invalidSubtitleCount = expectFailure(
-        yield* Effect.exit(
-          provideSdk(
-            saveAccountSettings({
-              subtitle_languages: ["en", "tr", "de"],
-            }),
-            handler,
-          ),
-        ),
-      );
-
-      const invalidPlayedThresholds = yield* Effect.forEach([-1, 101, 90.5], (value) =>
-        Effect.exit(provideSdk(saveAccountSettings({ played_threshold_percent: value }), handler)),
-      );
-
-      const unknownSetting = expectFailure(
-        yield* Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can supply unknown settings.
-            saveAccountSettings({ unknown_setting: true }),
-            handler,
-          ),
-        ),
-      );
-
-      const incompleteClearOptions = expectFailure(
-        yield* Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can omit required clear flags.
-            clearAccount({ files: true }),
-            handler,
-          ),
-        ),
-      );
-
-      const invalidPassword = expectFailure(
-        yield* Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can supply non-string passwords.
-            destroyAccount({ value: "destroy-secret-value" }),
-            handler,
-          ),
-        ),
-      );
-
-      const emptyPassword = expectFailure(
-        yield* Effect.exit(provideSdk(destroyAccount(""), handler)),
-      );
-
-      const invalidConfirmationSubject = expectFailure(
-        yield* Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can supply unknown confirmation subjects.
-            listAccountConfirmations("username_change"),
-            handler,
-          ),
-        ),
-      );
-
-      expect(invalidQuery).toBeInstanceOf(PutioValidationError);
-      expect(invalidNestedSettings).toBeInstanceOf(PutioValidationError);
       expect(invalidSensitiveSettings).toMatchObject({
         cause: {
           domain: "account",
@@ -436,15 +363,6 @@ describe("account domain", () => {
         },
       });
       expect(JSON.stringify(invalidSensitiveSettings)).not.toContain(sensitiveSettings);
-      expect(invalidSubtitleCount).toBeInstanceOf(PutioValidationError);
-      expect(invalidPlayedThresholds.map((exit) => expectFailure(exit))).toEqual([
-        expect.any(PutioValidationError),
-        expect.any(PutioValidationError),
-        expect.any(PutioValidationError),
-      ]);
-      expect(unknownSetting).toBeInstanceOf(PutioValidationError);
-      expect(incompleteClearOptions).toBeInstanceOf(PutioValidationError);
-      expect(invalidPassword).toBeInstanceOf(PutioValidationError);
       expect(invalidPassword).toMatchObject({
         cause: {
           domain: "account",
@@ -453,9 +371,6 @@ describe("account domain", () => {
         },
       });
       expect(JSON.stringify(invalidPassword)).not.toContain("destroy-secret-value");
-      expect(emptyPassword).toBeInstanceOf(PutioValidationError);
-      expect(invalidConfirmationSubject).toBeInstanceOf(PutioValidationError);
-      expect(requestCount).toBe(0);
     }),
   );
 

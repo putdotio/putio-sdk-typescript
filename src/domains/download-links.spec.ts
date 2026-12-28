@@ -1,8 +1,9 @@
-import { PutioOperationError, PutioValidationError } from "../core/errors.js";
+import { PutioOperationError } from "../core/errors.js";
 import { Effect } from "effect";
 import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
 import {
+  expectInvalidInputs,
   expectFailure,
   getFormBody,
   jsonResponse,
@@ -67,44 +68,21 @@ describe("download links domain", () => {
   );
 
   it.effect("rejects invalid download-link inputs before transport", () =>
-    Effect.gen(function* () {
-      let requestCount = 0;
-
-      const handler = () => {
-        requestCount += 1;
-
-        return jsonResponse({ status: "OK" });
-      };
-
-      const failures = yield* Effect.all([
-        // @ts-expect-error A download-link task needs a cursor or file IDs.
-        Effect.exit(provideSdk(createDownloadLinks(), handler)),
-        // @ts-expect-error A download-link task needs a cursor or file IDs.
-        Effect.exit(provideSdk(createDownloadLinks({}), handler)),
-        // @ts-expect-error Excluded IDs alone select nothing.
-        Effect.exit(provideSdk(createDownloadLinks({ excludeIds: [7] }), handler)),
-        Effect.exit(provideSdk(createDownloadLinks({ cursor: "" }), handler)),
-        Effect.exit(provideSdk(createDownloadLinks({ ids: [] }), handler)),
-        Effect.exit(provideSdk(createDownloadLinks({ ids: [0] }), handler)),
-        Effect.exit(
-          provideSdk(createDownloadLinks({ cursor: "cursor", excludeIds: [0] }), handler),
-        ),
-        Effect.exit(
-          provideSdk(
-            // @ts-expect-error JavaScript callers can provide non-numeric task IDs.
-            getDownloadLinks("abc/def"),
-            handler,
-          ),
-        ),
-        Effect.exit(provideSdk(getDownloadLinks(0), handler)),
-      ]);
-
-      for (const exit of failures) {
-        expect(expectFailure<unknown>(exit)).toBeInstanceOf(PutioValidationError);
-      }
-
-      expect(requestCount).toBe(0);
-    }),
+    expectInvalidInputs([
+      // @ts-expect-error A download-link task needs a cursor or file IDs.
+      createDownloadLinks(),
+      // @ts-expect-error A download-link task needs a cursor or file IDs.
+      createDownloadLinks({}),
+      // @ts-expect-error Excluded IDs alone select nothing.
+      createDownloadLinks({ excludeIds: [7] }),
+      createDownloadLinks({ cursor: "" }),
+      createDownloadLinks({ ids: [] }),
+      createDownloadLinks({ ids: [0] }),
+      createDownloadLinks({ cursor: "cursor", excludeIds: [0] }),
+      // @ts-expect-error JavaScript callers can provide non-numeric task IDs.
+      getDownloadLinks("abc/def"),
+      getDownloadLinks(0),
+    ]),
   );
 
   it.effect("maps a missing download link task to an operation failure", () =>

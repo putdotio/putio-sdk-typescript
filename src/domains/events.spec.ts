@@ -2,6 +2,7 @@ import { PutioValidationError } from "../core/errors.js";
 import { Effect } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 
+import { itSendsOkOnly } from "../../test/support/domain-fixtures.js";
 import {
   arrayBufferResponse,
   expectFailure,
@@ -10,60 +11,78 @@ import {
 } from "../../test/support/sdk-test.js";
 import { clearEvents, deleteEvent, getEventTorrent, listEvents } from "./events.js";
 
+const expectOk = (result: { readonly status: string }) => expect(result).toEqual({ status: "OK" });
+
 describe("events domain", () => {
-  it.effect("covers event endpoints", () =>
+  itSendsOkOnly([
+    ["POST", "/v2/events/delete/17", deleteEvent(17).pipe(Effect.map(expectOk))],
+    ["POST", "/v2/events/delete", clearEvents().pipe(Effect.map(expectOk))],
+  ]);
+
+  it.effect("lists shared files before the requested event", () =>
     Effect.gen(function* () {
-      expect(
-        yield* provideSdk(
-          listEvents({
-            before: 2,
-            per_page: 10,
-          }),
-          (request) => {
-            expect(request.url).toBe("https://api.put.io/v2/events/list?before=2&per_page=10");
+      const response = yield* provideSdk(
+        listEvents({
+          before: 2,
+          per_page: 10,
+        }),
+        (request) => {
+          expect(request.method).toBe("GET");
+          expect(request.url).toBe("https://api.put.io/v2/events/list?before=2&per_page=10");
 
-            return jsonResponse({
-              events: [
-                {
-                  created_at: "2026-03-17T00:00:00Z",
-                  file_id: 7,
-                  file_name: "SDK File",
-                  file_size: 1,
-                  id: 1,
-                  sharing_user_name: "friend",
-                  type: "file_shared",
-                  user_id: 5,
-                },
-              ],
-              has_more: false,
-              status: "OK",
-            });
+          return jsonResponse({
+            events: [
+              {
+                created_at: "2026-03-17T00:00:00Z",
+                file_id: 7,
+                file_name: "SDK File",
+                file_size: 1,
+                id: 1,
+                sharing_user_name: "friend",
+                type: "file_shared",
+                user_id: 5,
+              },
+            ],
+            has_more: false,
+            status: "OK",
+          });
+        },
+        { accessToken: "token-123" },
+      );
+
+      expect(response).toEqual({
+        events: [
+          {
+            created_at: "2026-03-17T00:00:00Z",
+            file_id: 7,
+            file_name: "SDK File",
+            file_size: 1,
+            id: 1,
+            sharing_user_name: "friend",
+            type: "file_shared",
+            user_id: 5,
           },
-          { accessToken: "token-123" },
-        ),
-      ).toMatchObject({ has_more: false });
+        ],
+        has_more: false,
+        status: "OK",
+      });
+    }),
+  );
 
-      expect(
-        yield* provideSdk(deleteEvent(1), () => jsonResponse({ status: "OK" }), {
-          accessToken: "token-123",
-        }),
-      ).toEqual({ status: "OK" });
+  it.effect("downloads the torrent for the requested event", () =>
+    Effect.gen(function* () {
+      const torrent = yield* provideSdk(
+        getEventTorrent(1),
+        (request) => {
+          expect(request.method).toBe("GET");
+          expect(request.url).toBe("https://api.put.io/v2/events/1/torrent");
 
-      expect(
-        yield* provideSdk(clearEvents(), () => jsonResponse({ status: "OK" }), {
-          accessToken: "token-123",
-        }),
-      ).toEqual({ status: "OK" });
+          return arrayBufferResponse([1, 2, 3], { status: 200 });
+        },
+        { accessToken: "token-123" },
+      );
 
-      expect(
-        Array.from(
-          yield* provideSdk(
-            getEventTorrent(1),
-            () => arrayBufferResponse([1, 2, 3], { status: 200 }),
-            { accessToken: "token-123" },
-          ),
-        ),
-      ).toEqual([1, 2, 3]);
+      expect(Array.from(torrent)).toEqual([1, 2, 3]);
     }),
   );
 

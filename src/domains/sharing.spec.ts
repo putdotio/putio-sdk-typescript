@@ -44,8 +44,39 @@ const publicShare = (fileType: string) =>
     { accessToken: "token-123" },
   );
 
+const cloneInfo = (reply: object) =>
+  provideSdk(
+    getSharingCloneInfo(10),
+    (request) => {
+      expect(request.method).toBe("GET");
+      expect(request.url).toBe("https://api.put.io/v2/sharing/clone/10");
+
+      return jsonResponse({ status: "OK", ...reply });
+    },
+    { accessToken: "token-123" },
+  );
+
 describe("sharing domain", () => {
   itSendsOkOnly([["DELETE", "/v2/public_share/1", deletePublicShare(1)]]);
+
+  it.effect("reports shared copy progress and requires a reason for failure", () =>
+    Effect.gen(function* () {
+      for (const state of ["NEW", "PROCESSING", "DONE"]) {
+        const info = yield* cloneInfo({ shared_file_clone_status: state });
+        expect(info.shared_file_clone_status).toBe(state);
+      }
+
+      expect(
+        yield* cloneInfo({ shared_file_clone_status: "ERROR", error_msg: "Copy failed" }),
+      ).toEqual({
+        status: "OK",
+        shared_file_clone_status: "ERROR",
+        error_msg: "Copy failed",
+      });
+      const missingReason = yield* Effect.exit(cloneInfo({ shared_file_clone_status: "ERROR" }));
+      expect(expectFailure(missingReason)).toBeInstanceOf(PutioContractError);
+    }),
+  );
 
   it.effect("covers sharing endpoints", () =>
     Effect.gen(function* () {
@@ -53,6 +84,8 @@ describe("sharing domain", () => {
         yield* provideSdk(
           cloneSharedFiles({ ids: [7] }),
           (request) => {
+            expect(request.method).toBe("POST");
+            expect(request.url).toBe("https://api.put.io/v2/sharing/clone");
             expect(getFormBody(request).get("file_ids")).toBe("7");
             expect(getFormBody(request).get("parent_id")).toBe("0");
 
@@ -80,14 +113,6 @@ describe("sharing domain", () => {
           { accessToken: "token-123" },
         ),
       ).toEqual({ id: 10 });
-
-      expect(
-        yield* provideSdk(
-          getSharingCloneInfo(10),
-          () => jsonResponse({ shared_file_clone_status: "DONE", status: "OK" }),
-          { accessToken: "token-123" },
-        ),
-      ).toMatchObject({ shared_file_clone_status: "DONE" });
 
       expect(
         yield* provideSdk(

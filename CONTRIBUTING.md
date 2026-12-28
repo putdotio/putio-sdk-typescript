@@ -24,7 +24,7 @@ vp run test:compat
 ## Offline file tests
 
 Run `brew install putdotio/tap/putemu`, then `putemu start` in a separate
-terminal. Run `vp run test:putemu` to upload, page through and move files with
+terminal. Run `vp run test:putemu` to upload, list, move, restore and delete files with
 the built SDK. The test creates and closes its own world on loopback.
 
 ## Live Tests

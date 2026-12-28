@@ -15,7 +15,7 @@ const readWorld = Schema.decodeUnknownSync(
   ),
 );
 
-await test("uploaded files keep their IDs across pages and moves", async (t) => {
+await test("uploaded files keep their IDs across pages, moves and trash recovery", async (t) => {
   const { token, url } = readWorld(
     execFileSync("putemu", ["world", "--json"], { encoding: "utf8" }),
   );
@@ -34,27 +34,32 @@ await test("uploaded files keep their IDs across pages and moves", async (t) => 
     }),
   );
 
-  const { files } = createPutioSdkEffectClient();
+  const { files, trash } = createPutioSdkEffectClient();
 
   const journey = Effect.gen(function* () {
     const folder = yield* files.createFolder({ name: "Inbox", parent_id: 0 });
-    const ids: Array<number> = [];
 
-    for (const name of ["a.txt", "b.txt", "c.txt"]) {
-      const file = new File([name], name, { type: "text/plain" });
-      const upload = yield* files.upload({ file, fileName: name, parentId: folder.id });
-      assert.equal(upload.type, "file");
-      ids.push(upload.file.id);
-    }
+    const uploadFile = (name: string) =>
+      Effect.gen(function* () {
+        const file = new File([name], name, { type: "text/plain" });
+        const upload = yield* files.upload({ file, fileName: name, parentId: folder.id });
+        assert.equal(upload.type, "file");
 
-    const first = yield* files.list(folder.id, { per_page: 2, sort_by: "NAME_ASC" });
+        return upload.file.id;
+      });
+
+    const b = yield* uploadFile("b.txt");
+    const a = yield* uploadFile("a.txt");
+    const c = yield* uploadFile("c.txt");
+
+    const first = yield* files.list(folder.id, { per_page: 2, sort_by: "NAME_DESC" });
     assert.ok(first.cursor);
     assert.equal(first.files.length, 2);
     const last = yield* files.continue(first.cursor);
     assert.equal(last.cursor, null);
     assert.deepEqual(
       [...first.files, ...last.files].map((file) => file.id),
-      ids,
+      [c, b, a],
     );
 
     const moved = last.files[0];
@@ -63,9 +68,26 @@ await test("uploaded files keep their IDs across pages and moves", async (t) => 
     const remaining = yield* files.list(folder.id, { sort_by: "NAME_ASC" });
     assert.deepEqual(
       remaining.files.map((file) => file.id),
-      ids.slice(0, 2),
+      [b, c],
     );
     assert.equal((yield* files.get({ id: moved.id })).parent_id, 0);
+
+    yield* files.delete([a, b, c]);
+    assert.deepEqual((yield* files.list(folder.id)).files, []);
+    assert.deepEqual(
+      (yield* trash.list()).files.map((file) => file.id).toSorted((x, y) => x - y),
+      [a, b, c].toSorted((x, y) => x - y),
+    );
+    yield* trash.restore({ file_ids: [c] });
+    yield* trash.delete({ file_ids: [b] });
+    assert.deepEqual(
+      (yield* files.list(folder.id)).files.map((file) => file.id),
+      [c],
+    );
+    assert.deepEqual(
+      (yield* trash.list()).files.map((file) => file.id),
+      [a],
+    );
   });
 
   await Effect.runPromise(Effect.provide(journey, local));

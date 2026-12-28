@@ -1,5 +1,7 @@
 import { Effect } from "effect";
 import type { Schema } from "effect";
+import { createPutioSdkEffectClient } from "../core/client.js";
+import type { PutioHttpRequest } from "../core/http.js";
 import { PutioOperationError, PutioContractError, PutioValidationError } from "../core/errors.js";
 import { describe, expect, it } from "@effect/vitest";
 
@@ -81,30 +83,30 @@ describe("trash domain", () => {
         ),
       ).toMatchObject({ files: [] });
 
+      const { trash } = createPutioSdkEffectClient();
+      const writes: Array<PutioHttpRequest> = [];
       yield* provideSdk(
-        restoreTrash({
-          file_ids: [1, 2],
-        }),
+        Effect.all([
+          trash.restore({ file_ids: [1, 2] }),
+          trash.delete({ cursor: "cursor-1", useCursor: true }),
+        ]),
         (request) => {
-          expect(getFormBody(request).get("file_ids")).toBe("1,2");
+          writes.push(request);
 
           return jsonResponse({ status: "OK" });
         },
         { accessToken: "token-123" },
       );
-
-      yield* provideSdk(
-        deleteTrash({
-          cursor: "cursor-1",
-          useCursor: true,
-        }),
-        (request) => {
-          expect(getFormBody(request).get("cursor")).toBe("cursor-1");
-
-          return jsonResponse({ status: "OK" });
-        },
-        { accessToken: "token-123" },
-      );
+      expect(
+        writes.map((request) => [
+          request.method,
+          new URL(request.url).pathname,
+          ...getFormBody(request),
+        ]),
+      ).toEqual([
+        ["POST", "/v2/trash/restore", ["file_ids", "1,2"]],
+        ["POST", "/v2/trash/delete", ["cursor", "cursor-1"]],
+      ]);
     }),
   );
 

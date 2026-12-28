@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { loadEnvFiles } from "./secrets.ts";
+import { loadEnvFiles } from "../test/support/load-env-files.ts";
 
 describe("live secret env loading", () => {
   it("keeps process env first, then .env.local, and .env", () => {

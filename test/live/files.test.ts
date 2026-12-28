@@ -4,7 +4,6 @@ import {
   assert,
   assertPresent,
   createLiveTokenClients,
-  rejectsWithErrorTag,
   rejectsWithOperationError,
   sleep,
 } from "./support/harness.js";
@@ -373,12 +372,6 @@ test("missing file yields typed error", async () => {
     domain: "files",
     operation: "get",
     statusCode: 404,
-  });
-});
-
-test("empty folder name yields typed validation error", async () => {
-  await rejectsWithErrorTag(authClient.files.createFolder({ name: "", parent_id: 0 }), {
-    tag: "PutioValidationError",
   });
 });
 

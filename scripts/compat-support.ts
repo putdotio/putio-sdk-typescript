@@ -94,8 +94,18 @@ export const getPeerFloorVersion = (archive: string) => {
 };
 
 export const createCompatWorkspace = async (name: string): Promise<CompatWorkspace> => {
-  const args = process.argv.slice(process.argv[2] === "--" ? 3 : 2);
+  const requireArchive = process.argv[2] === "--archive";
+  const args = process.argv.slice(requireArchive ? 3 : 2);
+
+  if (args[0] === "--") {
+    args.shift();
+  }
+
   const [archive] = args;
+
+  if (requireArchive && !archive) {
+    throw new Error("Pass the SDK archive path to test:archive");
+  }
 
   if (args.length > 1 || (archive !== undefined && !(await stat(archive)).isFile())) {
     throw new Error("Expected at most one SDK archive file");

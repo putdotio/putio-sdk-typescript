@@ -49,7 +49,7 @@
     "lint:unused:prod": "vp pack && knip --production --no-gitignore",
     "prepack": "vp pack",
     "test": "vp test",
-    "test:archive": "node ./scripts/test-compat-node.ts",
+    "test:archive": "node ./scripts/test-compat-node.ts --archive",
     "test:compat": "node ./scripts/test-compat.ts",
     "test:compat:browser": "node ./scripts/test-compat-browser.ts",
     "test:compat:browser:install": "playwright install chromium firefox webkit",

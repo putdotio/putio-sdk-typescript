@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { PutioOperationError, PutioContractError } from "../core/errors.js";
 import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
-import { badCursorFailure } from "../../test/support/domain-fixtures.js";
+import { badCursorFailure, itPreservesPage } from "../../test/support/domain-fixtures.js";
 import {
   expectRoute,
   jsonRoute,
@@ -96,6 +96,11 @@ describe("transfers domain", () => {
     }),
   );
 
+  const page = { cursor: "next", transfers: [transfer, { ...transfer, id: 3 }] };
+
+  itPreservesPage("listTransfers", listTransfers({ per_page: 2 }), { ...page, total: 7 });
+  itPreservesPage("continueTransfers", continueTransfers("previous", { per_page: 2 }), page);
+
   it.effect("continues transfer listing", () =>
     Effect.gen(function* () {
       expect(
@@ -114,7 +119,7 @@ describe("transfers domain", () => {
           },
           { accessToken: "token-123" },
         ),
-      ).toMatchObject({ transfers: [expect.objectContaining({ id: 11 })] });
+      ).toMatchObject({ cursor: null, transfers: [expect.objectContaining({ id: 11 })] });
     }),
   );
 

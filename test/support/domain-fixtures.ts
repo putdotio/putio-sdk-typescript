@@ -26,6 +26,21 @@ export const sharedFile = {
   updated_at: "2026-03-17T00:00:00Z",
 };
 
+export const itPreservesPage = <A, E>(
+  operation: string,
+  call: Effect.Effect<A, E, PutioSdkContext>,
+  page: Omit<NoInfer<A>, "status">,
+) =>
+  it.effect(`preserves the page and next cursor for ${operation}`, () =>
+    Effect.gen(function* () {
+      const result = yield* provideSdk(call, () => jsonResponse({ ...page, status: "OK" }), {
+        accessToken: "token-123",
+      });
+
+      expect(result).toMatchObject(page);
+    }),
+  );
+
 const badCursor = () =>
   jsonResponse({ error_message: "Bad cursor", status_code: 400 }, { status: 400 });
 

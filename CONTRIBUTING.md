@@ -21,6 +21,10 @@ vp run test:compat
 `vp run test:compat:browser:install`, and on Linux Playwright OS libraries
 (`pnpm exec playwright install-deps`).
 
+Use `vp run test:compat -- ./package.tgz` to test an existing SDK archive
+across all runtimes. Each check installs the minimum Effect version declared
+in the archive. Without a path, the checks pack the checkout.
+
 ## Offline file tests
 
 Run `brew install putdotio/tap/putemu`, then `putemu start` in a separate

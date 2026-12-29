@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 
 import { Predicate, Schema } from "effect";
 
@@ -24,6 +24,7 @@ const DependencyVersionsSchema = Schema.Record(Schema.String, Schema.String);
 
 const RootPackageJsonSchema = Schema.fromJsonString(
   Schema.Struct({
+    name: Schema.Literal("@putdotio/sdk"),
     dependencies: Schema.optional(DependencyVersionsSchema),
     devDependencies: Schema.optional(DependencyVersionsSchema),
     peerDependencies: Schema.optional(DependencyVersionsSchema),
@@ -81,13 +82,22 @@ export const getRootPackageVersion = async (
   return version;
 };
 
-export const getPeerFloorVersion = async (dependencyName: string) =>
-  (await getRootPackageVersion("peerDependencies", dependencyName)).replace(/^[\^~]/, "");
+export const getPeerFloorVersion = (archive: string) => {
+  const raw = execFileSync("tar", ["-xOzf", archive, "package/package.json"], { encoding: "utf8" });
+  const range = decodeRootPackageJson(raw).peerDependencies?.effect;
+
+  if (!range || !/^[~^]?\d+\.\d+\.\d+$/.test(range)) {
+    throw new Error("Expected an SDK archive with a supported Effect peer range");
+  }
+
+  return range.replace(/^[~^]/, "");
+};
 
 export const createCompatWorkspace = async (name: string): Promise<CompatWorkspace> => {
-  const archive = process.argv[2];
+  const args = process.argv.slice(process.argv[2] === "--" ? 3 : 2);
+  const [archive] = args;
 
-  if (process.argv.length > 3 || (archive !== undefined && !(await stat(archive)).isFile())) {
+  if (args.length > 1 || (archive !== undefined && !(await stat(archive)).isFile())) {
     throw new Error("Expected at most one SDK archive file");
   }
 

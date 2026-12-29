@@ -144,8 +144,6 @@ jobs:
       - verify
       - compatibility
     permissions:
-      contents: read
+      contents: write
       id-token: write
-    uses: putdotio/.github/.github/workflows/frontend-release-npm.yml@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
-    secrets:
-      PUTIO_CI_APP_PRIVATE_KEY: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
+    uses: uinaf/.github/.github/workflows/publish-npm.yml@cc5e4b8544b8c7aa46b29228c2800800142a97bf # v6.3.1

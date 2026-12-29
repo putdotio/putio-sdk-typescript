@@ -1,6 +1,6 @@
 {
   "name": "@putdotio/sdk",
-  "version": "19.2.3",
+  "version": "0.0.0",
   "description": "Effect-first TypeScript SDK for the put.io API.",
   "keywords": [
     "effect",
@@ -49,6 +49,7 @@
     "lint:unused:prod": "vp pack && knip --production --no-gitignore",
     "prepack": "vp pack",
     "test": "vp test",
+    "test:archive": "node ./scripts/test-compat-node.ts --archive",
     "test:compat": "node ./scripts/test-compat.ts",
     "test:compat:browser": "node ./scripts/test-compat-browser.ts",
     "test:compat:browser:install": "playwright install chromium firefox webkit",

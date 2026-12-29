@@ -9,6 +9,7 @@ import { normalizePutioSdkOptions, PutioSdkConfig } from "../core/http.js";
 import type { PutioSdkContext } from "../core/http.js";
 import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
+import { itPreservesPage } from "../../test/support/domain-fixtures.js";
 import {
   expectRoute,
   jsonRoute,
@@ -903,6 +904,14 @@ describe("files domain", () => {
     }),
   );
 
+  const searchPage = { cursor: "next", files: [baseFile, { ...baseFile, id: 3 }], total: 7 };
+  const folderPage = { ...searchPage, parent: null };
+
+  itPreservesPage("queryFiles", queryFiles(5, { per_page: 2, total: 1 }), folderPage);
+  itPreservesPage("continueFiles", continueFiles("previous", { per_page: 2 }), folderPage);
+  itPreservesPage("searchFiles", searchFiles({ query: "sdk", per_page: 2 }), searchPage);
+  itPreservesPage("continueSearch", continueSearch("previous", { per_page: 2 }), searchPage);
+
   it.effect("continues a file listing", () =>
     Effect.gen(function* () {
       expect(
@@ -923,7 +932,7 @@ describe("files domain", () => {
           },
           { accessToken: "token-123" },
         ),
-      ).toMatchObject({ files: [expect.objectContaining({ id: 9 })] });
+      ).toMatchObject({ cursor: null, files: [expect.objectContaining({ id: 9 })] });
     }),
   );
 
@@ -986,7 +995,7 @@ describe("files domain", () => {
           },
           { accessToken: "token-123" },
         ),
-      ).toMatchObject({ files: [expect.objectContaining({ id: 9 })] });
+      ).toMatchObject({ cursor: null, files: [expect.objectContaining({ id: 9 })] });
     }),
   );
 

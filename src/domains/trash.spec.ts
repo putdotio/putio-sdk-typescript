@@ -4,7 +4,11 @@ import { createPutioSdkEffectClient } from "../core/client.js";
 import { PutioOperationError, PutioContractError } from "../core/errors.js";
 import { describe, expect, it } from "@effect/vitest";
 
-import { badCursorFailure, itSendsOkOnly } from "../../test/support/domain-fixtures.js";
+import {
+  badCursorFailure,
+  itPreservesPage,
+  itSendsOkOnly,
+} from "../../test/support/domain-fixtures.js";
 import {
   expectInvalidInputs,
   expectFailure,
@@ -93,7 +97,7 @@ describe("trash domain", () => {
           },
           { accessToken: "token-123" },
         ),
-      ).toMatchObject({ files: [] });
+      ).toMatchObject({ cursor: null, files: [] });
     }),
   );
 
@@ -131,31 +135,42 @@ describe("trash domain", () => {
     }),
   );
 
+  const trashFile = {
+    content_type: "video/mp4",
+    created_at: "2026-03-17T00:00:00Z",
+    deleted_at: "2026-03-18T00:00:00Z",
+    expiration_date: "2026-04-18T00:00:00Z",
+    extension: "mp4",
+    file_type: "VIDEO" as const,
+    first_accessed_at: null,
+    folder_type: "REGULAR" as const,
+    icon: null,
+    id: 11,
+    name: "trash.mp4",
+    parent_id: 0,
+    size: 1,
+  };
+
+  const page = {
+    cursor: "next",
+    files: [
+      { ...trashFile, screenshot: null },
+      { ...trashFile, id: 3, screenshot: null },
+    ],
+  };
+
+  itPreservesPage("listTrash", listTrash({ per_page: 2 }), { ...page, total: 7, trash_size: 70 });
+  itPreservesPage("continueTrash", continueTrash("previous", { per_page: 2 }), page);
+
+  const listWith = (screenshot: Schema.Json) =>
+    provideSdk(
+      continueTrash("cursor-1"),
+      () => jsonResponse({ cursor: null, files: [{ ...trashFile, screenshot }], status: "OK" }),
+      { accessToken: "token-123" },
+    );
+
   it.effect("decodes the trash screenshot shapes and rejects anything else", () =>
     Effect.gen(function* () {
-      const trashFile = {
-        content_type: "video/mp4",
-        created_at: "2026-03-17T00:00:00Z",
-        deleted_at: "2026-03-18T00:00:00Z",
-        expiration_date: "2026-04-18T00:00:00Z",
-        extension: "mp4",
-        file_type: "VIDEO",
-        first_accessed_at: null,
-        folder_type: "REGULAR",
-        icon: null,
-        id: 11,
-        name: "trash.mp4",
-        parent_id: 0,
-        size: 1,
-      };
-
-      const listWith = (screenshot: Schema.Json) =>
-        provideSdk(
-          continueTrash("cursor-1"),
-          () => jsonResponse({ cursor: null, files: [{ ...trashFile, screenshot }], status: "OK" }),
-          { accessToken: "token-123" },
-        );
-
       const url = "https://api.put.io/screenshots/abc.jpg";
 
       for (const screenshot of [[url], [null], url, null]) {

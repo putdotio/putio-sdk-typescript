@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { PutioOperationError, PutioContractError, PutioValidationError } from "../core/errors.js";
 import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 
-import { sharedFile, itSendsOkOnly } from "../../test/support/domain-fixtures.js";
+import { sharedFile, itPreservesPage, itSendsOkOnly } from "../../test/support/domain-fixtures.js";
 import {
   expectRoute,
   jsonRoute,
@@ -321,6 +321,20 @@ describe("sharing domain", () => {
     }),
   );
 
+  const page = {
+    cursor: "next",
+    files: [sharedFile, { ...sharedFile, id: 3 }],
+    parent: null,
+    total: 7,
+  };
+
+  itPreservesPage("listPublicShareFiles", listPublicShareFiles({ per_page: 2, total: 1 }), page);
+  itPreservesPage(
+    "continuePublicShareFiles",
+    continuePublicShareFiles("previous", { per_page: 2 }),
+    page,
+  );
+
   it.effect("continues public share files", () =>
     Effect.gen(function* () {
       expect(
@@ -343,7 +357,7 @@ describe("sharing domain", () => {
           },
           { accessToken: "token-123" },
         ),
-      ).toMatchObject({ files: [expect.objectContaining({ id: 7 })] });
+      ).toMatchObject({ cursor: null, files: [expect.objectContaining({ id: 7 })] });
     }),
   );
 

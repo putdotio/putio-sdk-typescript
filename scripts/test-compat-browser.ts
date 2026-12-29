@@ -264,7 +264,7 @@ const main = async () => {
   let staticServer: StaticServer | undefined;
 
   try {
-    const effectVersion = await getPeerFloorVersion("effect");
+    const effectVersion = getPeerFloorVersion(context.packageTarballPath);
     const sourceDirectory = join(context.workspace, "src");
 
     await mkdir(sourceDirectory, { recursive: true });

@@ -1,9 +1,9 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 
 import { Predicate, Schema } from "effect";
 
@@ -24,6 +24,7 @@ const DependencyVersionsSchema = Schema.Record(Schema.String, Schema.String);
 
 const RootPackageJsonSchema = Schema.fromJsonString(
   Schema.Struct({
+    name: Schema.Literal("@putdotio/sdk"),
     dependencies: Schema.optional(DependencyVersionsSchema),
     devDependencies: Schema.optional(DependencyVersionsSchema),
     peerDependencies: Schema.optional(DependencyVersionsSchema),
@@ -81,17 +82,37 @@ export const getRootPackageVersion = async (
   return version;
 };
 
-export const getPeerFloorVersion = async (dependencyName: string) =>
-  (await getRootPackageVersion("peerDependencies", dependencyName)).replace(/^[\^~]/, "");
+export const getPeerFloorVersion = (archive: string) => {
+  const raw = execFileSync("tar", ["-xOzf", archive, "package/package.json"], { encoding: "utf8" });
+  const range = decodeRootPackageJson(raw).peerDependencies?.effect;
+
+  if (!range || !/^[~^]?\d+\.\d+\.\d+$/.test(range)) {
+    throw new Error("Expected an SDK archive with a supported Effect peer range");
+  }
+
+  return range.replace(/^[~^]/, "");
+};
 
 export const createCompatWorkspace = async (name: string): Promise<CompatWorkspace> => {
+  const args = process.argv.slice(process.argv[2] === "--" ? 3 : 2);
+  const [archive] = args;
+
+  if (args.length > 1 || (archive !== undefined && !(await stat(archive)).isFile())) {
+    throw new Error("Expected at most one SDK archive file");
+  }
+
   const root = await mkdtemp(join(tmpdir(), `${name}-`));
   const packDirectory = join(root, "pack");
   const workspace = join(root, "workspace");
 
   await mkdir(packDirectory, { recursive: true });
   await mkdir(workspace, { recursive: true });
-  await run("npm", ["pack", "--pack-destination", packDirectory], { cwd: repoRoot });
+
+  if (archive === undefined) {
+    await run("npm", ["pack", "--pack-destination", packDirectory], { cwd: repoRoot });
+  } else {
+    await copyFile(archive, join(packDirectory, "sdk.tgz"));
+  }
 
   const tarballs = (await readdir(packDirectory)).filter((entry) => entry.endsWith(".tgz"));
 

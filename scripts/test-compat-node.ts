@@ -15,7 +15,7 @@ const main = async () => {
   const context = await createCompatWorkspace("putio-sdk-compat-node");
 
   try {
-    const effectVersion = await getPeerFloorVersion("effect");
+    const effectVersion = getPeerFloorVersion(context.packageTarballPath);
     const typescriptVersion = await getRootPackageVersion("devDependencies", "typescript");
     const sourceDirectory = join(context.workspace, "src");
 

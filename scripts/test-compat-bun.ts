@@ -9,7 +9,7 @@ const main = async () => {
   const context = await createCompatWorkspace("putio-sdk-compat-bun");
 
   try {
-    const effectVersion = await getPeerFloorVersion("effect");
+    const effectVersion = getPeerFloorVersion(context.packageTarballPath);
     const sourceDirectory = join(context.workspace, "src");
 
     await mkdir(sourceDirectory, { recursive: true });

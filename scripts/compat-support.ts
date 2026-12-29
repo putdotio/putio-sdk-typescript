@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -85,13 +85,24 @@ export const getPeerFloorVersion = async (dependencyName: string) =>
   (await getRootPackageVersion("peerDependencies", dependencyName)).replace(/^[\^~]/, "");
 
 export const createCompatWorkspace = async (name: string): Promise<CompatWorkspace> => {
+  const archive = process.argv[2];
+
+  if (process.argv.length > 3 || (archive !== undefined && !(await stat(archive)).isFile())) {
+    throw new Error("Expected at most one SDK archive file");
+  }
+
   const root = await mkdtemp(join(tmpdir(), `${name}-`));
   const packDirectory = join(root, "pack");
   const workspace = join(root, "workspace");
 
   await mkdir(packDirectory, { recursive: true });
   await mkdir(workspace, { recursive: true });
-  await run("npm", ["pack", "--pack-destination", packDirectory], { cwd: repoRoot });
+
+  if (archive === undefined) {
+    await run("npm", ["pack", "--pack-destination", packDirectory], { cwd: repoRoot });
+  } else {
+    await copyFile(archive, join(packDirectory, "sdk.tgz"));
+  }
 
   const tarballs = (await readdir(packDirectory)).filter((entry) => entry.endsWith(".tgz"));
 

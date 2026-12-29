@@ -1,4 +1,5 @@
 import { Effect, Exit, Redacted } from "effect";
+import { createPutioSdkEffectClient } from "../core/client.js";
 import {
   PutioConfigurationError,
   PutioContractError,
@@ -33,14 +34,12 @@ import {
   continueFiles,
   continueSearch,
   convertFileSelectionToMp4,
-  convertFileToMp4,
   convertFilesToMp4,
   copyFile,
   createFileUploadFormData,
   createFileUploadRequest,
   createFolder,
   deleteFileExtraction,
-  deleteFileMp4,
   deleteFileSelection,
   deleteFiles,
   extractFiles,
@@ -62,11 +61,9 @@ import {
   listFileSubtitles,
   moveFileSelection,
   moveFiles,
-  putMp4ToMyFiles,
   queryFiles,
   renameFile,
   resetFileSortSettings,
-  resetStartFrom,
   searchFiles,
   setFileSort,
   setFilesWatchStatus,
@@ -118,6 +115,8 @@ const get = (query: FileQuery | undefined) => getFile({ id: 1, query });
 const getChild = (query: FileQuery | undefined) => getFileChild({ name: "a", parentId: 0, query });
 
 describe("files domain", () => {
+  const { files } = createPutioSdkEffectClient();
+
   const accessTokenConfig = { accessToken: "token-123", baseUrl: "https://api.put.io" };
   const downloadToken = "download-123";
 
@@ -1281,10 +1280,10 @@ describe("files domain", () => {
           setStartFrom({ file_id: 0, time: -1 }),
           setStartFrom({ file_id: 0, time: 12.5 }),
           setStartFrom({ file_id: 9, time: -1 }),
-          resetStartFrom(0),
-          convertFileToMp4(0),
-          deleteFileMp4(0),
-          putMp4ToMyFiles(0),
+          files.resetStartFrom(0),
+          files.convertToMp4(0),
+          files.deleteMp4(0),
+          files.putMp4ToMyFiles(0),
           convertFilesToMp4([]),
           // @ts-expect-error JavaScript callers can omit the required selection.
           convertFileSelectionToMp4({}),
@@ -1355,7 +1354,7 @@ describe("files domain", () => {
 
   it.effect.each([
     { method: "GET", call: getMp4Status(9) },
-    { method: "POST", call: convertFileToMp4(9) },
+    { method: "POST", call: files.convertToMp4(9) },
   ])(
     "distinguishes a failed MP4 conversion from an unknown status on $method",
     ({ method, call }) =>
@@ -1471,7 +1470,7 @@ describe("files domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          resetStartFrom(9),
+          files.resetStartFrom(9),
           (request) => {
             expect(request.method).toBe("POST");
             expect(request.url).toBe("https://api.put.io/v2/files/9/start-from/delete");
@@ -1511,7 +1510,7 @@ describe("files domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          convertFileToMp4(9),
+          files.convertToMp4(9),
           () => jsonResponse({ mp4: { id: 9, status: "NOT_AVAILABLE" }, status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -1521,7 +1520,7 @@ describe("files domain", () => {
 
   it.effect("deletes a converted MP4", () =>
     provideSdk(
-      deleteFileMp4(9),
+      files.deleteMp4(9),
       (request) => {
         expect(request.method).toBe("DELETE");
         expect(new URL(request.url).pathname).toBe("/v2/files/9/mp4");
@@ -1534,7 +1533,7 @@ describe("files domain", () => {
 
   it.effect("saves the converted MP4 to My Files", () =>
     provideSdk(
-      putMp4ToMyFiles(9),
+      files.putMp4ToMyFiles(9),
       (request) => {
         expect(request.method).toBe("GET");
         expect(new URL(request.url).pathname).toBe("/v2/files/9/put-mp4-to-my-folders");

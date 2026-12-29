@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { createPutioSdkEffectClient } from "../core/client.js";
 import { PutioOperationError, PutioValidationError } from "../core/errors.js";
 import {
   OAuthAuthorizationCodeExchangeError,
@@ -12,19 +13,13 @@ import {
   getCode,
   getFamilyInvite,
   getFriendInvite,
-  getGiftCard,
-  getRecoveryCodes,
-  getVoucher,
   grants,
   linkDevice,
   login,
   logout,
-  regenerateRecoveryCodes,
   register,
   resetPassword,
   revokeAllClients,
-  revokeApp,
-  revokeClient,
   validateToken,
   verifyTOTP,
 } from "./auth.js";
@@ -66,6 +61,8 @@ const sentValue = (productAnalyticsEnabled?: boolean) =>
   });
 
 describe("auth domain", () => {
+  const { auth } = createPutioSdkEffectClient();
+
   const authApp = {
     app: {
       callback: "https://example.com/callback",
@@ -265,7 +262,7 @@ describe("auth domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          getVoucher("voucher"),
+          auth.getVoucher("voucher"),
           jsonRoute("GET", "/v2/registration/voucher/voucher", {
             status: "OK",
             voucher: { days: 7, owner: "sdk" },
@@ -279,7 +276,7 @@ describe("auth domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          getGiftCard("gift"),
+          auth.getGiftCard("gift"),
           jsonRoute("GET", "/v2/registration/gift_card/gift", {
             gift_card: { days: 30, plan: true },
             status: "OK",
@@ -459,7 +456,7 @@ describe("auth domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          revokeApp(7),
+          auth.revokeApp(7),
           jsonRoute("POST", "/v2/oauth/grants/7/delete", { status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -471,7 +468,7 @@ describe("auth domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          revokeClient(8),
+          auth.revokeClient(8),
           jsonRoute("POST", "/v2/oauth/clients/8/delete", { status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -556,7 +553,7 @@ describe("auth domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          getRecoveryCodes(),
+          auth.twoFactor.getRecoveryCodes(),
           jsonRoute("GET", "/v2/two_factor/recovery_codes", {
             recovery_codes: { codes: [{ code: "abc", used_at: null }], created_at: "2026-03-17" },
             status: "OK",
@@ -574,7 +571,7 @@ describe("auth domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          regenerateRecoveryCodes(),
+          auth.twoFactor.regenerateRecoveryCodes(),
           jsonRoute("POST", "/v2/two_factor/recovery_codes/refresh", {
             recovery_codes: { codes: [{ code: "xyz", used_at: null }], created_at: "2026-03-18" },
             status: "OK",
@@ -625,8 +622,8 @@ describe("auth domain", () => {
         exists("username", ""),
         // @ts-expect-error JavaScript callers can provide unsupported lookup keys.
         exists("phone", "sdk"),
-        getVoucher(""),
-        getGiftCard(""),
+        auth.getVoucher(""),
+        auth.getGiftCard(""),
         getFamilyInvite(""),
         getFriendInvite(""),
         forgotPassword(""),
@@ -634,8 +631,8 @@ describe("auth domain", () => {
         getCode({ appId: 0 }),
         checkCodeMatch(""),
         linkDevice(""),
-        revokeApp(0),
-        revokeClient(1.5),
+        auth.revokeApp(0),
+        auth.revokeClient(1.5),
         validateToken(""),
         verifyTOTP("", "123456"),
         verifyTOTP("temporary-token", ""),

@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { createPutioSdkEffectClient } from "../core/client.js";
 import { describe, expect, it } from "@effect/vitest";
 
 import { sharedFile } from "../../test/support/domain-fixtures.js";
@@ -9,19 +10,15 @@ import {
   provideSdk,
 } from "../../test/support/sdk-test.js";
 import {
-  approveFriendRequest,
   countWaitingRequests,
-  denyFriendRequest,
   getFriendSharedFolder,
   listFriends,
-  listSentRequests,
-  listWaitingRequests,
-  removeFriend,
   searchFriends,
-  sendFriendRequest,
 } from "./friends.js";
 
 describe("friends domain", () => {
+  const { friends } = createPutioSdkEffectClient();
+
   it.effect("lists friends", () =>
     Effect.gen(function* () {
       expect(
@@ -88,7 +85,7 @@ describe("friends domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          listWaitingRequests(),
+          friends.listWaitingRequests(),
           jsonRoute("GET", "/v2/friends/waiting-requests", {
             friends: [{ avatar_url: "https://put.io/avatar.png", id: 3, name: "Waiting" }],
             status: "OK",
@@ -115,7 +112,7 @@ describe("friends domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          listSentRequests(),
+          friends.listSentRequests(),
           jsonRoute("GET", "/v2/friends/sent-requests", {
             friends: [{ avatar_url: "https://put.io/avatar.png", id: 4, name: "Sent" }],
             status: "OK",
@@ -130,7 +127,7 @@ describe("friends domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          sendFriendRequest("sdk user"),
+          friends.sendRequest("sdk user"),
           jsonRoute("POST", "/v2/friends/sdk%20user/request", { status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -142,7 +139,7 @@ describe("friends domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          removeFriend("sdk user"),
+          friends.remove("sdk user"),
           jsonRoute("POST", "/v2/friends/sdk%20user/unfriend", { status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -154,7 +151,7 @@ describe("friends domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          approveFriendRequest("sdk user"),
+          friends.approve("sdk user"),
           jsonRoute("POST", "/v2/friends/sdk%20user/approve", { status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -166,7 +163,7 @@ describe("friends domain", () => {
     Effect.gen(function* () {
       expect(
         yield* provideSdk(
-          denyFriendRequest("sdk user"),
+          friends.deny("sdk user"),
           jsonRoute("POST", "/v2/friends/sdk%20user/deny", { status: "OK" }),
           { accessToken: "token-123" },
         ),
@@ -189,10 +186,10 @@ describe("friends domain", () => {
   it.effect("rejects invalid friends requests before transport", () =>
     expectInvalidInputs([
       searchFriends(""),
-      sendFriendRequest(""),
-      removeFriend(""),
-      approveFriendRequest(""),
-      denyFriendRequest(""),
+      friends.sendRequest(""),
+      friends.remove(""),
+      friends.approve(""),
+      friends.deny(""),
       getFriendSharedFolder(""),
       // @ts-expect-error JavaScript callers can supply non-string usernames.
       searchFriends(null),

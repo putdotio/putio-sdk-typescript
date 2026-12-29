@@ -9,20 +9,58 @@ import { createPutioSdkEffectClient, makePutioFetchLayer, putioSdkLayer } from "
 const readWorld = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Struct({
+      secret: Schema.String,
       token: Schema.String,
       url: Schema.String.check(Schema.isPattern(/^http:\/\/127\.0\.0\.1:\d+$/)),
     }),
   ),
 );
 
+const readLog = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      dropped: Schema.Int,
+      requests: Schema.NonEmptyArray(
+        Schema.Struct({
+          method: Schema.String,
+          operation: Schema.NullOr(Schema.String),
+          path: Schema.String,
+          status: Schema.NullOr(Schema.Int),
+          unknown: Schema.Boolean,
+          unknown_options: Schema.Array(Schema.String),
+        }),
+      ),
+    }),
+  ),
+);
+
 await test("uploaded files keep their IDs across pages, moves and trash recovery", async (t) => {
-  const { token, url } = readWorld(
+  const { secret, token, url } = readWorld(
     execFileSync("putemu", ["world", "--json"], { encoding: "utf8" }),
   );
 
   t.after(() => {
     execFileSync("putemu", ["close", "--port", new URL(url).port]);
   });
+
+  const assertLogIsClean = async () => {
+    const response = await fetch(`${url}/_putemu/log`, {
+      headers: { authorization: `Bearer ${secret}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    });
+
+    assert.equal(response.status, 200, "putemu did not return its request log");
+
+    const { dropped, requests } = readLog(await response.text());
+    assert.deepEqual(
+      {
+        dropped,
+        unknown: requests.filter((entry) => entry.unknown || entry.unknown_options.length > 0),
+      },
+      { dropped: 0, unknown: [] },
+    );
+  };
 
   const local = Layer.merge(
     putioSdkLayer({ accessToken: token, baseUrl: url, uploadBaseUrl: url }),
@@ -90,5 +128,14 @@ await test("uploaded files keep their IDs across pages, moves and trash recovery
     );
   });
 
-  await Effect.runPromise(Effect.provide(journey, local));
+  try {
+    await Effect.runPromise(Effect.provide(journey, local));
+  } catch (error) {
+    await assertLogIsClean().catch((problem: unknown) => {
+      t.diagnostic(String(problem));
+    });
+    throw error;
+  }
+
+  await assertLogIsClean();
 });

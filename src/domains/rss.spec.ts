@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { createPutioSdkEffectClient } from "../core/client.js";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
@@ -11,14 +12,10 @@ import {
 } from "../../test/support/sdk-test.js";
 import { itSendsOkOnly } from "../../test/support/domain-fixtures.js";
 import {
-  clearRssFeedLogs,
   createRssFeed,
-  deleteRssFeed,
   getRssFeed,
   listRssFeedItems,
   listRssFeeds,
-  pauseRssFeed,
-  resumeRssFeed,
   retryAllRssFeedItems,
   retryRssFeedItem,
   updateRssFeed,
@@ -44,11 +41,13 @@ const rssFeed = {
 };
 
 describe("rss domain", () => {
+  const { rss } = createPutioSdkEffectClient();
+
   itSendsOkOnly([
-    ["POST", "/v2/rss/1/pause", pauseRssFeed(1)],
-    ["POST", "/v2/rss/1/resume", resumeRssFeed(1)],
-    ["POST", "/v2/rss/1/delete", deleteRssFeed(1)],
-    ["POST", "/v2/rss/1/clear-log", clearRssFeedLogs(1)],
+    ["POST", "/v2/rss/1/pause", rss.pause(1)],
+    ["POST", "/v2/rss/1/resume", rss.resume(1)],
+    ["POST", "/v2/rss/1/delete", rss.delete(1)],
+    ["POST", "/v2/rss/1/clear-log", rss.clearLogs(1)],
     ["POST", "/v2/rss/1/items/2/retry", retryRssFeedItem(1, 2)],
     ["POST", "/v2/rss/1/retry-all", retryAllRssFeedItems(1)],
   ]);
@@ -218,11 +217,11 @@ describe("rss domain", () => {
         updateRssFeed(0, validParams),
         // @ts-expect-error JavaScript callers can provide null instead of feed parameters.
         updateRssFeed(1, null),
-        pauseRssFeed(0),
-        resumeRssFeed(0),
-        deleteRssFeed(0),
+        rss.pause(0),
+        rss.resume(0),
+        rss.delete(0),
         listRssFeedItems(0),
-        clearRssFeedLogs(0),
+        rss.clearLogs(0),
         retryRssFeedItem(0, 1),
         retryRssFeedItem(1, 0),
         retryAllRssFeedItems(0),

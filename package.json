@@ -67,7 +67,7 @@
     "@effect/tsgo": "0.80.0",
     "@effect/vitest": "4.2.2",
     "@types/node": "^26.6.11",
-    "@uinaf/oxlint-config": "3.0.0",
+    "@uinaf/oxlint-config": "3.0.1",
     "@vitest/coverage-v8": "catalog:",
     "effect": "4.2.2",
     "fast-check": "^5.0.0",

@@ -84,7 +84,7 @@ jobs:
 
       # Slow: these run before a release and on manual runs.
       - name: Prefer the Ubuntu archive for WebKit dependencies
-        if: github.event_name != 'pull_request'
+        if: "!cancelled()"
         run: |
           mirrors=/etc/apt/apt-mirrors.txt
           if grep -q '^https://archive\.ubuntu\.com/ubuntu/' "$mirrors"; then
@@ -93,12 +93,12 @@ jobs:
 
       # The hosted runner lacks WebKit's multimedia libraries.
       - name: Install browsers
-        if: github.event_name != 'pull_request'
+        if: "!cancelled()"
         timeout-minutes: 10
         run: vp exec playwright install --with-deps --only-shell chromium firefox webkit
 
       - name: Check the package in Chromium, Firefox and WebKit
-        if: github.event_name != 'pull_request'
+        if: "!cancelled()"
         run: vp run test:compat:browser
 
   release:

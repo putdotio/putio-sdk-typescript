@@ -26,7 +26,7 @@ export const toHumanFileSize = (
     FILE_SIZE_UNITS.length - 1,
   );
 
-  const normalized = parsed / 1024 ** exponent;
+  const normalized = parsed / 1000 ** exponent;
   const fractionDigits = normalized % 1 === 0 ? 0 : decimals;
 
   return `${normalized.toFixed(fractionDigits)}${unitSeparator}${FILE_SIZE_UNITS[exponent]}`;

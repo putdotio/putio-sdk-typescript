@@ -1,6 +1,6 @@
 overrides:
-  vite: "catalog:"
-  vitest: "catalog:"
+  vite@*: "catalog:"
+  vitest@*: "catalog:"
 
 allowBuilds:
   msgpackr-extract: true

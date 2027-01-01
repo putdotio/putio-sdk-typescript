@@ -18,5 +18,12 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "test", "scripts", "vite.config.ts", "vitest.live.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "scripts",
+    "vite.config.ts",
+    "vitest.live.config.ts",
+    "vitest.putilator.config.ts"
+  ]
 }

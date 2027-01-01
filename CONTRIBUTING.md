@@ -25,6 +25,9 @@ Use `vp run test:compat -- ./package.tgz` to test an existing SDK archive
 across all runtimes. Each check installs the minimum Effect version declared
 in the archive. Without a path, the checks pack the checkout.
 
+[CI](./.github/workflows/ci.yml) runs `verify` and the Node and Bun checks on
+pull requests. The browser checks run before a release, on the released commit.
+
 ## Offline file tests
 
 Run `brew install putdotio/tap/putilator`, then `putilator start` in a separate

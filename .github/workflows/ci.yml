@@ -10,17 +10,38 @@ on:
 
 permissions: {}
 
-# Pull request runs cancel superseded runs. Every push and dispatch gets its own
-# group, so a queued run is never replaced and every pushed range is scanned.
-# The shared release workflow serializes publishing in its own group.
+# Pull request runs cancel superseded runs. Main runs queue, so each plan sees
+# the release before it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
 
 jobs:
+  # Main runs the checks and the release only when Wax finds a version to publish.
+  plan:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: uinaf/wax/setup/pinned@9044b21e5d1c797048014240870530864a784c76 # Wax 1.2.0
+      - id: plan
+        run: wax plan-track stable project
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   verify:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
-    name: Verify SDK
+    needs: plan
+    if: "!cancelled() && (github.event_name != 'push' || needs.plan.outputs.version != '')"
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     permissions:
@@ -45,104 +66,46 @@ jobs:
       - name: Verify repository
         run: vp run verify
 
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.5.0"
+
+      - name: Check the package in Node
+        run: vp run test:compat:node
+
+      - name: Check the package in Bun
+        run: vp run test:compat:bun
+
       - uses: putdotio/.github/.github/actions/links@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
 
       - if: ${{ !cancelled() }}
         uses: putdotio/.github/.github/actions/scan@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
 
-  compatibility:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
-    name: Compatibility / ${{ matrix.target }}
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: node
-            command: node ./scripts/test-compat-node.ts
-          - target: browser-chromium
-            browser: chromium
-            installFlags: --only-shell
-            command: node ./scripts/test-compat-browser.ts
-          - target: browser-firefox
-            browser: firefox
-            command: node ./scripts/test-compat-browser.ts
-          - target: browser-webkit
-            browser: webkit
-            # The hosted runner lacks WebKit's multimedia libraries.
-            installFlags: --with-deps
-            command: node ./scripts/test-compat-browser.ts
-          - target: bun
-            command: node ./scripts/test-compat-bun.ts
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Vite+
-        uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
-        with:
-          run-install: false
-          node-version-file: ".node-version"
-          cache: true
-
-      - name: Set up Bun
-        if: matrix.target == 'bun'
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: "1.5.0"
-
-      - name: Install dependencies
-        run: vp install
-
+      # Slow: these run before a release and on manual runs.
       - name: Prefer the Ubuntu archive for WebKit dependencies
-        if: matrix.browser == 'webkit'
+        if: github.event_name != 'pull_request'
         run: |
           mirrors=/etc/apt/apt-mirrors.txt
           if grep -q '^https://archive\.ubuntu\.com/ubuntu/' "$mirrors"; then
             sudo sed -i '/^http:\/\/azure\.archive\.ubuntu\.com\//s/priority:1$/priority:4/' "$mirrors"
           fi
 
-      - name: Install browser runtime
-        if: startsWith(matrix.target, 'browser-')
+      # The hosted runner lacks WebKit's multimedia libraries.
+      - name: Install browsers
+        if: github.event_name != 'pull_request'
         timeout-minutes: 10
-        run: vp exec playwright install ${{ matrix.installFlags }} ${{ matrix.browser }}
+        run: vp exec playwright install --with-deps --only-shell chromium firefox webkit
 
-      - name: Verify compatibility
-        run: ${{ matrix.command }}
-        env:
-          PUTIO_COMPAT_BROWSERS: ${{ matrix.browser }}
-
-  compatibility-result:
-    if: always() && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]'))
-    name: Compatibility result
-    needs:
-      - compatibility
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 5
-    permissions: {}
-
-    steps:
-      - name: Check compatibility matrix result
-        env:
-          COMPATIBILITY_RESULT: ${{ needs.compatibility.result }}
-        run: |
-          set -euo pipefail
-          echo "compatibility matrix result: ${COMPATIBILITY_RESULT}"
-          if [[ "${COMPATIBILITY_RESULT}" == "failure" || "${COMPATIBILITY_RESULT}" == "cancelled" ]]; then
-            exit 1
-          fi
+      - name: Check the package in Chromium, Firefox and WebKit
+        if: github.event_name != 'pull_request'
+        run: vp run test:compat:browser
 
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]')
+    if: needs.plan.outputs.version != ''
     needs:
+      - plan
       - verify
-      - compatibility
     permissions:
       contents: write
       id-token: write

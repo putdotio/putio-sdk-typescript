@@ -36,21 +36,21 @@ const readLog = Schema.decodeUnknownSync(
 
 await test("uploaded files keep their IDs across pages, moves and trash recovery", async (t) => {
   const { secret, token, url } = readWorld(
-    execFileSync("putemu", ["world", "--json"], { encoding: "utf8" }),
+    execFileSync("putilator", ["world", "--json"], { encoding: "utf8" }),
   );
 
   t.after(() => {
-    execFileSync("putemu", ["close", "--port", new URL(url).port]);
+    execFileSync("putilator", ["close", "--port", new URL(url).port]);
   });
 
   const assertLogIsClean = async () => {
-    const response = await fetch(`${url}/_putemu/log`, {
+    const response = await fetch(`${url}/_putilator/log`, {
       headers: { authorization: `Bearer ${secret}` },
       redirect: "error",
       signal: AbortSignal.timeout(5000),
     });
 
-    assert.equal(response.status, 200, "putemu did not return its request log");
+    assert.equal(response.status, 200, "putilator did not return its request log");
 
     const { dropped, requests } = readLog(await response.text());
     assert.deepEqual(

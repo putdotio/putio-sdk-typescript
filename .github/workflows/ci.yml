@@ -77,10 +77,10 @@ jobs:
       - name: Check the package in Bun
         run: vp run test:compat:bun
 
-      - uses: putdotio/.github/.github/actions/links@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+      - uses: putdotio/.github/.github/actions/links@ef47aff02f62a024c8137af9c84062cd9db31ed8 # v8.0.0
 
       - if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        uses: putdotio/.github/.github/actions/scan@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+        uses: putdotio/.github/.github/actions/scan@ef47aff02f62a024c8137af9c84062cd9db31ed8 # v8.0.0
 
       # Slow: these run before a release and on manual runs.
       - name: Prefer the Ubuntu archive for WebKit dependencies
@@ -109,4 +109,4 @@ jobs:
     permissions:
       contents: write
       id-token: write
-    uses: uinaf/.github/.github/workflows/publish-npm.yml@4c8b17ca581eb222115a5d701f424571beeae120 # v6.4.0
+    uses: uinaf/.github/.github/workflows/publish-npm.yml@a1933ca6522773e0e8c030c00a10f2324b91e792 # v7.1.0

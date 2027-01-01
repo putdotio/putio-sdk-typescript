@@ -27,8 +27,8 @@ in the archive. Without a path, the checks pack the checkout.
 
 ## Offline file tests
 
-Run `brew install putdotio/tap/putemu`, then `putemu start` in a separate
-terminal. Run `vp run test:putemu` to upload, list, move, restore and delete files with
+Run `brew install putdotio/tap/putilator`, then `putilator start` in a separate
+terminal. Run `vp run test:putilator` to upload, list, move, restore and delete files with
 the built SDK. The test creates and closes its own world on loopback.
 
 ## Live Tests

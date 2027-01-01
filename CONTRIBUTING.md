@@ -3,12 +3,11 @@
 ## Setup
 
 ```bash
-vp install
-vp config
+pnpm install
 ```
 
-`vp config` installs the Git hooks in `.vite-hooks/`. Without a global Vite+,
-run `pnpm install` first and call it as `pnpm exec vp`.
+This also sets up the commit hook, which formats and lints staged files.
+Without a global Vite+, call `vp` as `pnpm exec vp`.
 
 ## Checks
 

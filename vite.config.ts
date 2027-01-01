@@ -78,7 +78,7 @@ export default defineConfig({
     unbundle: true,
   },
   staged: {
-    "*.{js,ts,tsx,mjs,cjs,mts,cts}": "effect-tsgo vp check --fix",
+    "*": "effect-tsgo vp check --fix",
   },
   test: {
     coverage: {

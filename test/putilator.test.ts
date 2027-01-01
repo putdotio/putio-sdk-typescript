@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { test } from "node:test";
 
 import { Effect, Layer, Schema } from "effect";
+import { onTestFinished, test } from "vite-plus/test";
 
 import { createPutioSdkEffectClient, makePutioFetchLayer, putioSdkLayer } from "../dist/index.js";
 
@@ -34,12 +34,14 @@ const readLog = Schema.decodeUnknownSync(
   ),
 );
 
-await test("uploaded files keep their IDs across pages, moves and trash recovery", async (t) => {
+test("uploaded files keep their IDs across pages, moves and trash recovery", async ({
+  annotate,
+}) => {
   const { secret, token, url } = readWorld(
     execFileSync("putilator", ["world", "--json"], { encoding: "utf8" }),
   );
 
-  t.after(() => {
+  onTestFinished(() => {
     execFileSync("putilator", ["close", "--port", new URL(url).port]);
   });
 
@@ -131,9 +133,7 @@ await test("uploaded files keep their IDs across pages, moves and trash recovery
   try {
     await Effect.runPromise(Effect.provide(journey, local));
   } catch (error) {
-    await assertLogIsClean().catch((problem: unknown) => {
-      t.diagnostic(String(problem));
-    });
+    await assertLogIsClean().catch((problem: unknown) => annotate(String(problem)));
     throw error;
   }
 
